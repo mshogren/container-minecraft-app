@@ -36,10 +36,9 @@ function ModpackListbox(props: {
     page: 0,
   };
 
-  const [
-    { hasNextPage, isNextPageLoading, hasError, items, page },
-    setListboxState,
-  ] = useState(initialState);
+  const [listboxState, setListboxState] = useState(initialState);
+  const { hasNextPage, isNextPageLoading, hasError, items, page } =
+    listboxState;
 
   const client = useClient();
 

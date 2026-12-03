@@ -74,6 +74,7 @@ export function InfiniteListbox(props: {
     setValidated(true);
   };
 
+  // eslint-disable-next-line @eslint-react/no-nested-component-definitions
   function ListboxRow({ index, style }: RowComponentProps) {
     if (hasError) return <div style={style}>Error :(</div>;
     if (!isItemLoaded(index))
@@ -149,6 +150,7 @@ export function Listbox(props: {
   // const selectedIndex = items.findIndex((item) => item.value === selected);
   // const initialScrollOffset = selectedIndex > 4 ? (selectedIndex - 4) * 30 : 0;
 
+  // eslint-disable-next-line @eslint-react/no-nested-component-definitions
   function ListboxRow({ index, style }: RowComponentProps) {
     const { key, value, text } = items[index];
     const backgroundColor =
