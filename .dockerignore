@@ -1,16 +1,25 @@
-# Ignore everything
-**
+# Version control / tooling
+.git
+.github
+.husky
+.vscode
 
-# ... except for dependencies and source
-!api/pyproject.toml
-!api/uv.lock
-!api/*.py
-!api/src/*.py
-!api/src/modpack/*.py
-!api/src/schema/*.py
-!api/src/server/*.py
-!api/src/version/*.py
-!api/*.yaml
+# Node
+**/node_modules
+app/dist
+app/cypress
+app/cypress.config.ts
 
-!app/*
-!app/src
+# Python (uv sync builds the venv inside the image)
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+
+# Hugo build output (docs is not shipped in the image)
+docs/public
+docs/resources/_gen
+docs/hugo_stats.json
+
+# Logs
+*.log

@@ -1,7 +1,12 @@
 {
   "name": "container-minecraft-app",
   "version": "0.0.0",
+  "private": true,
   "type": "module",
+  "workspaces": [
+    "app",
+    "docs"
+  ],
   "description": "An app to control containerized instances of Minecraft servers",
   "directories": {
     "doc": "docs"
@@ -25,6 +30,10 @@
     "madr": "4.0.0"
   },
   "scripts": {
-    "prepare": "husky"
+    "prepare": "husky",
+    "dev": "npm run dev -w app",
+    "build": "npm run build -w app",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm test --workspaces --if-present"
   }
 }

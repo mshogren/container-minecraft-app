@@ -21,10 +21,14 @@ RUN uv sync --locked --no-dev
 FROM node:26 AS node-deps
 
 WORKDIR /app
-COPY app/package*.json ./
-RUN npm ci
-COPY app ./
-RUN npm run build
+# Root manifest + single root lockfile drive the workspace install. Every
+# workspace manifest is copied so `npm ci` can validate the lockfile.
+COPY package.json package-lock.json ./
+COPY app/package.json ./app/package.json
+COPY docs/package.json ./docs/package.json
+RUN npm ci --workspace app --ignore-scripts
+COPY app ./app
+RUN npm run build --workspace app
 
 
 FROM base AS runtime
