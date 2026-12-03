@@ -1,6 +1,5 @@
 {{- $title := print .Site.Title " | " .Title }}
 {{- if .IsHome }}{{ $title = .Site.Title }}{{ end }}
-{{- $css := partial "style.html" . | resources.PostProcess }}
 {{- $jsTemplate := resources.Get "js/script.js" }}
 {{- $js := $jsTemplate | resources.ExecuteAsTemplate "/js/script.js" . }}
 
@@ -11,7 +10,7 @@
     content="A containerized app that provides a nifty interface for managing your containerized Minecraft servers.">
   {{- if not hugo.IsProduction }}
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'none'; connect-src 'self' www.google-analytics.com; require-trusted-types-for 'script'; script-src-elem 'self' www.googletagmanager.com; style-src-elem 'self' '{{ $css.Data.Integrity }}'; img-src 'self' www.plantuml.com">
+    content="default-src 'none'; connect-src 'self' www.google-analytics.com; require-trusted-types-for 'script'; script-src-elem 'self' www.googletagmanager.com; style-src-elem 'self' '{{ with (templates.Defer (dict "key" "styles-integrity" "data" .)) }}{{ (partial "style.html" .).Data.Integrity }}{{ end }}'; img-src 'self' www.plantuml.com">
   {{- end}}
   <meta name="google-site-verification" content="6huM0DdS4bl4Els_XhjqrJZ8ENQ6h1d1jPHpjZtKNPQ" />
   <title>{{ $title }}</title>
@@ -22,7 +21,10 @@
 
   <link rel="shortcut icon" href="/favicon.ico">
 
-  <style>{{ $css.Content | safeCSS }}</style>
+  {{- with (templates.Defer (dict "key" "styles" "data" .)) }}
+
+  <style>{{ (partial "style.html" .).Content | safeCSS }}</style>
+  {{- end }}
 
   <script async src="https://www.googletagmanager.com/gtag/js?id={{ .Site.Config.Services.GoogleAnalytics.ID }}"></script>
   <script src="{{ $js.RelPermalink }}" defer></script>
