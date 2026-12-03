@@ -7,7 +7,7 @@ import typescriptEslint from 'typescript-eslint';
 import importPlugin from 'eslint-plugin-import-x';
 import eslintReact from '@eslint-react/eslint-plugin';
 import reactHooksPlugin from 'eslint-plugin-react-hooks';
-import eslintPluginJsxA11y from 'eslint-plugin-jsx-a11y';
+import eslintPluginJsxA11y from 'eslint-plugin-jsx-a11y-x';
 import js from '@eslint/js';
 
 export default defineConfig([
@@ -17,7 +17,7 @@ export default defineConfig([
   eslintReact.configs['disable-conflict-eslint-plugin-react-hooks'],
   eslintReact.configs['recommended-typescript'],
   reactHooksPlugin.configs.flat.recommended,
-  eslintPluginJsxA11y.flatConfigs.recommended,
+  eslintPluginJsxA11y.configs.recommended,
   importPlugin.flatConfigs.recommended,
   importPlugin.flatConfigs.typescript,
   {
