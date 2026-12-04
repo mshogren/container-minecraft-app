@@ -40,7 +40,7 @@ ENV PATH="/.venv/bin:$PATH"
 # Install application into container
 WORKDIR /project
 COPY api/ ./
-COPY --from=node-deps app/dist/ ../app/
+COPY --from=node-deps /app/app/dist/ /app/
 
 
 # Run the application
