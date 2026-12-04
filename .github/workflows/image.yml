@@ -154,6 +154,13 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Report local test image size
+        run: |
+          image_size_bytes="$(docker image inspect containerminecraftapp:test --format='{{.Size}}')"
+          awk -v bytes="$image_size_bytes" 'BEGIN {
+            printf "Uncompressed local test image size: %s bytes (%.2f MiB)\n", bytes, bytes / 1024 / 1024
+          }'
+
       - name: End-to-end tests
         uses: cypress-io/github-action@0ed14f5d30c4ad6e5e8ffb6f57dbb69150137a3f # v7.4.10
         env:
