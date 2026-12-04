@@ -1,16 +1,28 @@
-# Ignore everything
-**
+# Ignore everything, then allow only what the build needs.
+# docs/ is absent on purpose: it is a build-time-only workspace that never ships,
+# and `npm ci --workspace app` does not need its manifest.
 
-# ... except for dependencies and source
+# Root npm workspace manifests (single lockfile drives app + docs installs)
+!package.json
+!package-lock.json
+
+# App workspace: build inputs only (dist/, cypress/ never enter the build)
+!app
+!app/package.json
+!app/index.html
+!app/favicon.ico
+!app/tsconfig.json
+!app/vite.config.ts
+!app/eslint.config.js
+!app/.prettierrc
+!app/src
+!app/src/**
+
+# Python app: uv metadata for the deps stage, sources for the runtime stage
+!api
 !api/pyproject.toml
 !api/uv.lock
 !api/*.py
-!api/src/*.py
-!api/src/modpack/*.py
-!api/src/schema/*.py
-!api/src/server/*.py
-!api/src/version/*.py
 !api/*.yaml
-
-!app/*
-!app/src
+!api/src
+!api/src/**
