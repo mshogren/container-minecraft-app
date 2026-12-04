@@ -25,7 +25,6 @@ WORKDIR /app
 # workspace manifest is copied so `npm ci` can validate the lockfile.
 COPY package.json package-lock.json ./
 COPY app/package.json ./app/package.json
-COPY docs/package.json ./docs/package.json
 RUN npm ci --workspace app --ignore-scripts
 COPY app ./app
 RUN npm run build --workspace app
