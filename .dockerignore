@@ -1,25 +1,30 @@
-# Version control / tooling
-.git
-.github
-.husky
-.vscode
+# Ignore everything, then allow only what the build needs.
 
-# Node
-**/node_modules
-app/dist
-app/cypress
-app/cypress.config.ts
+# Root npm workspace manifests (single lockfile drives app + docs installs)
+!package.json
+!package-lock.json
 
-# Python (uv sync builds the venv inside the image)
-**/.venv
-**/__pycache__
-**/*.pyc
-**/.pytest_cache
+# App workspace: build inputs only (dist/, cypress/ never enter the build)
+!app
+!app/package.json
+!app/index.html
+!app/favicon.ico
+!app/tsconfig.json
+!app/vite.config.ts
+!app/eslint.config.js
+!app/.prettierrc
+!app/src
+!app/src/**
 
-# Hugo build output (docs is not shipped in the image)
-docs/public
-docs/resources/_gen
-docs/hugo_stats.json
+# Docs workspace: manifest only, so `npm ci` can validate the lockfile
+!docs
+!docs/package.json
 
-# Logs
-*.log
+# Python app: uv metadata for the deps stage, sources for the runtime stage
+!api
+!api/pyproject.toml
+!api/uv.lock
+!api/*.py
+!api/*.yaml
+!api/src
+!api/src/**
