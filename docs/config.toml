@@ -35,8 +35,16 @@ name = 'Michael Shogren'
     source = 'assets'
     target = 'assets'
   [[module.mounts]]
-    source = 'node_modules/purecss/build'
+    # deps are hoisted to the repo root by npm workspaces
+    source = '../node_modules/purecss/build'
     target = 'assets/css/purecss'
+
+# Hugo sandboxes the Node.js process it uses for PostCSS; allow it to read the
+# hoisted workspace node_modules one level above the Hugo project.
+[security]
+  [security.node]
+    [security.node.permissions]
+      allowRead = ['..']
 
 [mediaTypes]
   [mediaTypes.'text/pages.dev']

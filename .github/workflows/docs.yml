@@ -37,6 +37,10 @@ jobs:
           hugo-version: '0.171.0'
           extended: true
 
+      - name: add workspace binaries to PATH
+        # hugo shells out to postcss, which npm hoisted to the repo root
+        run: echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+
       - name: run hugo
         working-directory: ./docs
         run: hugo --logLevel debug
