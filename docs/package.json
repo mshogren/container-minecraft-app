@@ -4,6 +4,7 @@
   "description": "",
   "type": "module",
   "scripts": {
+    "build": "PATH=../node_modules/.bin:$PATH hugo --logLevel debug",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
