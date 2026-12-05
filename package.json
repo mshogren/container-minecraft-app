@@ -30,7 +30,7 @@
     "madr": "4.0.0"
   },
   "scripts": {
-    "prepare": "husky",
+    "prepare": "husky || true",
     "dev": "npm run dev -w app",
     "build": "npm run build -w app",
     "lint": "npm run lint --workspaces --if-present",
