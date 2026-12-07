@@ -4,6 +4,7 @@ on:
   push:
     branches: [ master ]
     paths:
+      - '.github/workflows/image.yml'
       - 'Dockerfile'
       - '.dockerignore'
       - 'package.json'
@@ -13,6 +14,7 @@ on:
   pull_request:
     branches: [ master ]
     paths:
+      - '.github/workflows/image.yml'
       - 'Dockerfile'
       - '.dockerignore'
       - 'package.json'
