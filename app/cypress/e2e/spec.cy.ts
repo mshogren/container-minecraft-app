@@ -1,3 +1,22 @@
+// The details page reads a server's status once, when it loads, and does not
+// poll. Under Kubernetes the pod takes a while to start (image pull) and its
+// status settles a little after the mutation, so reload the page until the
+// expected status is shown rather than reading a single snapshot.
+function reloadUntilStatus(expected: string, attempts = 80) {
+  cy.get('body').then(($body) => {
+    const shown = Array.from($body.find('td')).some(
+      (td) => td.textContent?.trim() === expected,
+    );
+    if (shown) {
+      return;
+    }
+    expect(attempts, `waiting for status ${expected}`).to.be.greaterThan(0);
+    cy.wait(3000);
+    cy.reload();
+    reloadUntilStatus(expected, attempts - 1);
+  });
+}
+
 describe('splash screen', () => {
   it('opens', () => {
     cy.visit('/');
@@ -43,12 +62,9 @@ describe('server add', () => {
     });
 
     cy.get('tr').contains(name).get('a').contains('Details').click();
-    // A server is Available once its container has started. Under Kubernetes
-    // the cluster pulls the Minecraft image first, so allow it longer than the
-    // default command timeout before the Stop button appears.
-    cy.contains('td', /^Available$/, { timeout: 180000 });
+    reloadUntilStatus('Available');
     cy.get('button').contains('Stop').click();
-    cy.contains(stoppedText);
+    reloadUntilStatus(stoppedText);
 
     cleanup(name);
   });
@@ -72,12 +88,9 @@ describe('server add', () => {
     });
 
     cy.get('tr').contains(name).get('a').contains('Details').click();
-    // A server is Available once its container has started. Under Kubernetes
-    // the cluster pulls the Minecraft image first, so allow it longer than the
-    // default command timeout before the Stop button appears.
-    cy.contains('td', /^Available$/, { timeout: 180000 });
+    reloadUntilStatus('Available');
     cy.get('button').contains('Stop').click();
-    cy.contains(stoppedText);
+    reloadUntilStatus(stoppedText);
 
     cleanup(name);
   });
