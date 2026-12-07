@@ -48,12 +48,11 @@ name = 'Michael Shogren'
 
 [mediaTypes]
   [mediaTypes.'text/pages.dev']
-    delimiter = ''
-    suffixes = 'headers'
+    suffixes = ''
 
 [outputFormats]
   [outputFormats.HEADERS]
-    baseName = '_'
+    baseName = '_headers'
     isPlainText = true
     mediaType = 'text/pages.dev'
     notAlternative = true
