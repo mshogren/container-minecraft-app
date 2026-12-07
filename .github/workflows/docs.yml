@@ -37,13 +37,8 @@ jobs:
           hugo-version: '0.171.0'
           extended: true
 
-      - name: add workspace binaries to PATH
-        # hugo shells out to postcss, which npm hoisted to the repo root
-        run: echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
-
-      - name: run hugo
-        working-directory: ./docs
-        run: hugo --logLevel debug
+      - name: build docs with Hugo
+        run: npm -w docs run build
 
       - name: Check HTML
         uses: anishathalye/proof-html@f060b7619c2410bd85d970459a60ef431cf47ed5 # v2
@@ -52,6 +47,8 @@ jobs:
           #arguments:
 
       - name: deploy
+        # Deploy only from the default branch, never from a pull request or a manual run.
+        if: github.event_name == 'push'
         uses: distributhor/workflow-webhook@2381f0e9c7b6bf061fb1405bd0804b8706116369 # v3
         env:
           webhook_url: ${{ secrets.DOCS_DEPLOY_WEBHOOK_URL }}
