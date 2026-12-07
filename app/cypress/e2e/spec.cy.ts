@@ -43,6 +43,10 @@ describe('server add', () => {
     });
 
     cy.get('tr').contains(name).get('a').contains('Details').click();
+    // A server is Available once its container has started. Under Kubernetes
+    // the cluster pulls the Minecraft image first, so allow it longer than the
+    // default command timeout before the Stop button appears.
+    cy.contains('td', /^Available$/, { timeout: 180000 });
     cy.get('button').contains('Stop').click();
     cy.contains(stoppedText);
 
@@ -68,6 +72,10 @@ describe('server add', () => {
     });
 
     cy.get('tr').contains(name).get('a').contains('Details').click();
+    // A server is Available once its container has started. Under Kubernetes
+    // the cluster pulls the Minecraft image first, so allow it longer than the
+    // default command timeout before the Stop button appears.
+    cy.contains('td', /^Available$/, { timeout: 180000 });
     cy.get('button').contains('Stop').click();
     cy.contains(stoppedText);
 
