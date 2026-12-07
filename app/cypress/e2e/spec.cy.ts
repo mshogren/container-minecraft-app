@@ -1,11 +1,11 @@
 // The details page reads a server's status once when it loads and does not
-// poll, and the status control is the Start/Stop button. Docker starts a
-// container fast enough that the first read is right; a cluster has to pull
-// the Minecraft image first, so reload until the expected control appears.
+// poll, and its control is the Start/Stop button. Docker starts a container
+// fast enough that the first read is right; a cluster pulls the Minecraft
+// image first, so reload until the page shows the expected control. Wait for
+// the details table each time, so the check never races the render.
 function reloadUntilButton(label: string, attempts = 60) {
-  cy.get('body').then(($body) => {
-    const shown = $body
-      .find('button')
+  cy.get('table.vertical-table', { timeout: 30000 }).then(() => {
+    const shown = Cypress.$('button')
       .toArray()
       .some((button) => button.textContent?.trim() === label);
     if (shown) {
