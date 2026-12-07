@@ -1,19 +1,20 @@
-// The details page reads a server's status once, when it loads, and does not
-// poll. Under Kubernetes the pod takes a while to start (image pull) and its
-// status settles a little after the mutation, so reload the page until the
-// expected status is shown rather than reading a single snapshot.
-function reloadUntilStatus(expected: string, attempts = 80) {
+// The details page reads a server's status once when it loads and does not
+// poll, and the status control is the Start/Stop button. Docker starts a
+// container fast enough that the first read is right; a cluster has to pull
+// the Minecraft image first, so reload until the expected control appears.
+function reloadUntilButton(label: string, attempts = 60) {
   cy.get('body').then(($body) => {
-    const shown = Array.from($body.find('td')).some(
-      (td) => td.textContent?.trim() === expected,
-    );
+    const shown = $body
+      .find('button')
+      .toArray()
+      .some((button) => button.textContent?.trim() === label);
     if (shown) {
       return;
     }
-    expect(attempts, `waiting for status ${expected}`).to.be.greaterThan(0);
+    expect(attempts, `waiting for the ${label} button`).to.be.greaterThan(0);
     cy.wait(3000);
     cy.reload();
-    reloadUntilStatus(expected, attempts - 1);
+    reloadUntilButton(label, attempts - 1);
   });
 }
 
@@ -30,8 +31,6 @@ describe('servers list', () => {
 });
 
 describe('server add', () => {
-  const stoppedText = 'Unavailable';
-
   const cleanup = (name: string) => {
     cy.task('cleanupServer', {
       name,
@@ -62,9 +61,9 @@ describe('server add', () => {
     });
 
     cy.get('tr').contains(name).get('a').contains('Details').click();
-    reloadUntilStatus('Available');
+    reloadUntilButton('Stop');
     cy.get('button').contains('Stop').click();
-    reloadUntilStatus(stoppedText);
+    reloadUntilButton('Start');
 
     cleanup(name);
   });
@@ -88,9 +87,9 @@ describe('server add', () => {
     });
 
     cy.get('tr').contains(name).get('a').contains('Details').click();
-    reloadUntilStatus('Available');
+    reloadUntilButton('Stop');
     cy.get('button').contains('Stop').click();
-    reloadUntilStatus(stoppedText);
+    reloadUntilButton('Start');
 
     cleanup(name);
   });
