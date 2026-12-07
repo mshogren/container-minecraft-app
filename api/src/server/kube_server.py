@@ -43,9 +43,10 @@ def parse_deployment(deployment) -> ServerSchemaType:
     status = deployment.status
     container = deployment.spec.template.spec.containers[0]
     container_environment = parse_container_environment(container.env)
+    labels = metadata.labels or {}
     return ServerSchemaType(
-        id=metadata.name, name=metadata.name, owner=metadata.labels.get(
-            OWNER_NAME_LABEL_NAME, ""),
+        id=metadata.name, name=metadata.name,
+        owner=labels.get(OWNER_NAME_LABEL_NAME, ""),
         image=Image(container.image),
         ports=[],
         volumes=[],
@@ -113,7 +114,7 @@ class KubernetesServer(AbstractServer):
             deployment = get_client().read_namespaced_deployment(
                 name=container_id, namespace=NAMESPACE)
             if not check_owner(
-                    deployment.metadata.labels, self.user):  # type: ignore
+                    deployment.metadata.labels or {}, self.user):  # type: ignore
                 return ServerError(
                     error="The Minecraft server is not owned by the current user")
             deployment.spec.replicas = replicas  # type: ignore
