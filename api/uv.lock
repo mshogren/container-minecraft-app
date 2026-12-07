@@ -318,7 +318,7 @@ requires-dist = [
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "pydantic-settings", specifier = "==2.16.4" },
     { name = "python-jose", extras = ["cryptography"], specifier = "==3.5.0" },
-    { name = "strawberry-graphql", extras = ["cli", "fastapi"], specifier = "==0.345.0" },
+    { name = "strawberry-graphql", extras = ["cli", "fastapi"], specifier = "==0.345.1" },
     { name = "uvicorn", extras = ["standard"], specifier = "==0.55.0" },
 ]
 
@@ -1097,7 +1097,7 @@ wheels = [
 
 [[package]]
 name = "strawberry-graphql"
-version = "0.345.0"
+version = "0.345.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cross-web" },
@@ -1106,9 +1106,9 @@ dependencies = [
     { name = "python-dateutil" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/02/f5/9a60dbff07a3b2d1ee3832e476855d5b254869306b15a7bb1196c5a925c4/strawberry_graphql-0.345.0.tar.gz", hash = "sha256:3946a5df9ee8c32c023caf960cf0b2adbe78ae031569d8b05bf1f29b732c295d", size = 308247, upload-time = "2026-12-03T16:08:53.319Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/48/de/e28cf3c6fa234edcf4aa33ff8d8bf60e069412b05ed2164b1c7645143a8b/strawberry_graphql-0.345.1.tar.gz", hash = "sha256:48dd7ccfce5f53ecbc6bf08b29cdd1c501ce359b831c56904d2dda9419470c49", size = 308230, upload-time = "2026-12-06T13:58:05.769Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ea/f5/9488d2e454bc4904c80a96a3cd67375cf1b98829f8db147e73a63008b7c0/strawberry_graphql-0.345.0-py3-none-any.whl", hash = "sha256:cd122fed1407a9c796c301701812a48f6c23574be4bc6396bc86a055e9ad9b68", size = 406530, upload-time = "2026-12-03T16:08:51.419Z" },
+    { url = "https://files.pythonhosted.org/packages/32/42/254af44707ad3a221077e80da4bc1dc3a17204d97279520686d0bcdfb171/strawberry_graphql-0.345.1-py3-none-any.whl", hash = "sha256:5f6fcc28dc80ec74634b86b4b1a7f76c50793c9711fe37b0a33b4488a6947bb0", size = 406535, upload-time = "2026-12-06T13:58:03.836Z" },
 ]
 
 [package.optional-dependencies]
