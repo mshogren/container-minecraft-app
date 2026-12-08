@@ -4,11 +4,11 @@ from cachetools import func
 import strawberry
 from strawberry.types import Info
 from typing_extensions import Annotated
-from src.modpack import Modpack, ModpackSchemaType
-from src.server import (AddCurseforgeServerInput, AddVanillaServerInput,
+from mcm.modpack import Modpack, ModpackSchemaType
+from mcm.server import (AddCurseforgeServerInput, AddVanillaServerInput,
                         ServerResponse, ServerSchemaType)
-from src.settings import SchemaLabels as labels
-from src.version import Version
+from mcm.settings import SchemaLabels as labels
+from mcm.version import Version
 
 modpack_helper = Modpack()
 version_helper = Version()
