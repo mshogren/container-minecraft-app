@@ -1,9 +1,14 @@
-name: mutation testing (api, mutmut)
-
-# Comparison harness: the same job as mutation-api.yml, with mutmut instead of
-# cosmic-ray. One of the two is meant to be kept.
+name: mutation testing (api)
 
 on:
+  pull_request:
+    branches: [ master ]
+    paths:
+      - 'api/**'
+      - '.github/workflows/mutation-api-mutmut.yml'
+  schedule:
+    # Mondays 08:00 UTC (02:00 America/Edmonton): a full pass, unasked.
+    - cron: '0 8 * * 1'
   workflow_dispatch:
 
 jobs:
