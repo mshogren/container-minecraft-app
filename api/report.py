@@ -71,14 +71,14 @@ def main(argv: list[str]) -> int:
         if not COVERAGE_PATH.exists():
             print("## Coverage (api)\n\nNo coverage report was produced.")
             return 0
-        totals = json.loads(COVERAGE_PATH.read_text())["totals"]
+        totals = json.loads(COVERAGE_PATH.read_text(encoding="utf-8"))["totals"]
         print(render_coverage(totals))
         return 0
 
     if not MUTATION_PATH.exists():
         print("## Mutation testing (api)\n\nNo mutation stats were produced.")
         return 0
-    print(render_mutation(json.loads(MUTATION_PATH.read_text())))
+    print(render_mutation(json.loads(MUTATION_PATH.read_text(encoding="utf-8"))))
     return 0
 
 
