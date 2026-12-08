@@ -10,7 +10,7 @@
     "!src/vite-env.d.ts"
   ],
   "reporters": [
-    "clear-text",
+    "dots",
     "html",
     "json"
   ],

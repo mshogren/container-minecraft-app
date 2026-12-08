@@ -156,6 +156,55 @@ jobs:
           path: app/coverage/
           if-no-files-found: ignore
 
+      - name: mutation testing
+        # Report only: Stryker exits successfully whatever the score, so a weak
+        # area is information rather than a failed build.
+        run: npm run mutation -w app
+
+      - name: mutation summary
+        if: always()
+        run: |
+          node - <<'JS' >> "$GITHUB_STEP_SUMMARY"
+          const fs = require('node:fs');
+          const file = 'app/reports/mutation.json';
+          console.log('## Mutation testing (app)');
+          console.log('');
+          if (!fs.existsSync(file)) {
+            console.log('No mutation report was produced.');
+            process.exit(0);
+          }
+          const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+          const counts = {};
+          let total = 0;
+          for (const entry of Object.values(report.files ?? {})) {
+            for (const mutant of entry.mutants ?? []) {
+              counts[mutant.status] = (counts[mutant.status] ?? 0) + 1;
+              total += 1;
+            }
+          }
+          const killed = counts.Killed ?? 0;
+          const timedOut = counts.Timeout ?? 0;
+          const detected = killed + timedOut;
+          const score = total ? (100 * detected) / total : 0;
+          console.log('Report only: a low score does not fail this job.');
+          console.log('');
+          console.log('| | Mutants |');
+          console.log('|---|---|');
+          console.log(`| Total | ${total} |`);
+          for (const key of ['Killed', 'Survived', 'NoCoverage', 'Timeout', 'RuntimeError', 'CompileError', 'Ignored']) {
+            if (counts[key]) console.log(`| ${key} | ${counts[key]} |`);
+          }
+          console.log(`| **Score** | **${score.toFixed(2)}%** (killed + timeout / all) |`);
+          JS
+
+      - name: keep the mutation report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-app
+          path: app/reports/
+          if-no-files-found: ignore
+
       - name: compile
         run: npm run build -w app
 
