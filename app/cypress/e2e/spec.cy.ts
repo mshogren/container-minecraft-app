@@ -1,3 +1,23 @@
+// The details page reads a server's status once when it loads and does not
+// poll, and its control is the Start/Stop button. Docker starts a container
+// fast enough that the first read is right; a cluster pulls the Minecraft
+// image first, so reload until the page shows the expected control. Wait for
+// the details table each time, so the check never races the render.
+function reloadUntilButton(label: string, attempts = 60) {
+  cy.get('table.vertical-table', { timeout: 30000 }).then(() => {
+    const shown = Cypress.$('button')
+      .toArray()
+      .some((button) => button.textContent?.trim() === label);
+    if (shown) {
+      return;
+    }
+    expect(attempts, `waiting for the ${label} button`).to.be.greaterThan(0);
+    cy.wait(3000);
+    cy.reload();
+    reloadUntilButton(label, attempts - 1);
+  });
+}
+
 describe('splash screen', () => {
   it('opens', () => {
     cy.visit('/');
@@ -11,8 +31,6 @@ describe('servers list', () => {
 });
 
 describe('server add', () => {
-  const stoppedText = 'Unavailable';
-
   const cleanup = (name: string) => {
     cy.task('cleanupServer', {
       name,
@@ -43,8 +61,9 @@ describe('server add', () => {
     });
 
     cy.get('tr').contains(name).get('a').contains('Details').click();
+    reloadUntilButton('Stop');
     cy.get('button').contains('Stop').click();
-    cy.contains(stoppedText);
+    reloadUntilButton('Start');
 
     cleanup(name);
   });
@@ -68,8 +87,9 @@ describe('server add', () => {
     });
 
     cy.get('tr').contains(name).get('a').contains('Details').click();
+    reloadUntilButton('Stop');
     cy.get('button').contains('Stop').click();
-    cy.contains(stoppedText);
+    reloadUntilButton('Start');
 
     cleanup(name);
   });

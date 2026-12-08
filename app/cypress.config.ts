@@ -15,7 +15,13 @@ export default defineConfig({
           kubernetes: boolean;
         }) {
           if (kubernetes) {
-            execFileSync('kubectl', ['delete', 'deployment', name]);
+            execFileSync('kubectl', [
+              'delete',
+              'deployment',
+              name,
+              '-n',
+              process.env.KUBERNETES_NAMESPACE ?? 'default',
+            ]);
           } else {
             execFileSync('docker', ['rm', name]);
             execFileSync('docker', ['volume', 'rm', name]);

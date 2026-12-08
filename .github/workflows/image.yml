@@ -166,6 +166,61 @@ jobs:
           start: docker run -p 8000:80 -e CURSEFORGE_API_KEY -v /var/run/docker.sock:/var/run/docker.sock containerminecraftapp:test
           browser: chrome
 
+      - name: Stop the Docker test container
+        if: always()
+        # kind binds host port 8000 too, so the Docker container must be gone
+        # before the cluster is created.
+        run: docker ps -q --filter ancestor=containerminecraftapp:test | xargs -r docker stop
+
+      # The same image and specs again, this time with the app running in a
+      # cluster and Minecraft servers created as Deployments. Runs after the
+      # Docker suite; it does not replace it.
+      - name: Create the kind cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: e2e
+          config: app/cypress/k8s/kind-config.yaml
+          version: v0.33.0
+
+      - name: Load the app image into the cluster
+        run: kind load docker-image containerminecraftapp:test --name e2e
+
+      - name: Deploy the app
+        env:
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+        run: |
+          kubectl apply -f app/cypress/k8s/app.yaml
+          if [ -n "$CURSEFORGE_API_KEY" ]; then
+            kubectl -n minecraft create secret generic curseforge \
+              --from-literal=api-key="$CURSEFORGE_API_KEY"
+          fi
+          kubectl -n minecraft rollout status deployment/minecraft-app --timeout=120s
+
+      - name: End-to-end tests (Kubernetes)
+        uses: cypress-io/github-action@0ed14f5d30c4ad6e5e8ffb6f57dbb69150137a3f # v7.4.10
+        env:
+          # The cleanup task shells out to kubectl; this one really is an
+          # environment variable, unlike the Kubernetes flag, which Cypress
+          # exposes as config.
+          KUBERNETES_NAMESPACE: minecraft
+        with:
+          working-directory: ./app
+          install: false
+          browser: chrome
+          # Same value the specs read via Cypress.expose('kubernetes'); the
+          # Docker run above omits it, so its cleanup stays on `docker rm`.
+          expose: kubernetes=true
+          # kind maps hostPort 8000 to the app's NodePort, so nothing to start.
+          wait-on: 'http://localhost:8000'
+          wait-on-timeout: 120
+
+      - name: Diagnostics on failure (Kubernetes)
+        if: failure()
+        run: |
+          kubectl -n minecraft get deploy,pods,svc
+          kubectl -n minecraft describe deployment/minecraft-app
+          kubectl -n minecraft logs deploy/minecraft-app --tail=200
+
       - name: Semantic Release
         id: semantic
         if: github.event_name == 'push'
