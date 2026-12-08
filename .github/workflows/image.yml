@@ -187,13 +187,16 @@ jobs:
         uses: cypress-io/github-action@0ed14f5d30c4ad6e5e8ffb6f57dbb69150137a3f # v7.4.10
         env:
           # The Cypress cleanup task shells out to kubectl; point it at the
-          # namespace the app manages.
+          # namespace the app manages. This one really is an environment
+          # variable, unlike the Kubernetes flag, which Cypress exposes as config.
           KUBERNETES_NAMESPACE: minecraft
-          E2E_KUBERNETES: 'true'
         with:
           working-directory: ./app
           install: false
           browser: chrome
+          # Same value the specs read via Cypress.expose('kubernetes'); the
+          # Docker e2e job omits it, so cleanup stays on `docker rm`.
+          expose: kubernetes=true
           # kind maps hostPort 8000 to the app's NodePort, so nothing to start.
           wait-on: 'http://localhost:8000'
           wait-on-timeout: 120
