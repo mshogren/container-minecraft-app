@@ -8,7 +8,12 @@
 [cosmic-ray]
 module-path = "."
 timeout = 60.0
-excluded-modules = []
+# Tests live beside the code as *_test.py. Mutating them measures nothing: a
+# mutant inside a test can only be "killed" by that same test failing on itself.
+# In the first pass they were 469 of 858 mutants and inflated the headline score
+# from 21% to 34%. The glob is resolved relative to the directory `cosmic-ray
+# init` runs in, so it is written from api/, as the workflow does.
+excluded-modules = ["src/**/*_test.py"]
 test-command = "python -m pytest src"
 
 [cosmic-ray.distributor]

@@ -48,19 +48,31 @@ jobs:
         working-directory: ./api
         run: |
           python - <<'PY'
-          import json, sqlite3, collections
+          import collections, sqlite3
+
+          # work_results.test_outcome is a plain string ("KILLED" / "SURVIVED"),
+          # not JSON: the first version parsed it as JSON and printed 0.00% on a
+          # run with 291 kills. Report only; nothing here fails the build.
           db = sqlite3.connect("session.sqlite")
-          counts = collections.Counter()
-          for (data,) in db.execute("select test_outcome from work_results"):
-              try:
-                  counts[json.loads(data).get("test_outcome", "unknown")] += 1
-              except Exception:
-                  counts["unreadable"] += 1
-          total = sum(counts.values())
-          killed = counts.get("killed", 0)
-          print("mutants:", total, dict(counts))
-          if total:
-              print(f"mutation score: {killed / total:.2%} (killed / all mutants)")
+          rows = db.execute(
+              "select s.module_path, r.test_outcome from work_results r "
+              "join mutation_specs s using (job_id)"
+          ).fetchall()
+          if not rows:
+              print("no results recorded")
+              raise SystemExit(0)
+
+          by_file = collections.defaultdict(collections.Counter)
+          for module_path, outcome in rows:
+              by_file[module_path][(outcome or "no-result").strip().lower()] += 1
+
+          total = sum(sum(c.values()) for c in by_file.values())
+          killed = sum(c.get("killed", 0) for c in by_file.values())
+          print(f"mutants: {total}, killed: {killed}, score: {killed / total:.2%}")
+          print("per file:")
+          for module_path, c in sorted(by_file.items()):
+              n = sum(c.values())
+              print(f"  {module_path:44s} {c.get('killed', 0):4d}/{n:<4d} {c.get('killed', 0) / n:6.1%}")
           PY
 
       - name: keep the session
