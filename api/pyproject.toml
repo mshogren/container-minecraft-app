@@ -17,8 +17,10 @@ dependencies = [
 [dependency-groups]
 dev = [
     "autopep8",
+    "mutmut==3.10.0",
     "pylint",
     "pytest",
+    "pytest-cov",
 ]
 
 [tool.uv]
@@ -27,3 +29,11 @@ package = false
 [[tool.uv.index]]
 name = "pypi"
 url = "https://pypi.org/simple"
+
+[tool.mutmut]
+source_paths = ["cma"]
+pytest_add_cli_args_test_selection = ["cma"]
+# Tests live beside the code; mutating them measures nothing, since a mutant in
+# a test can only be "killed" by that test failing on itself. Without this the
+# first run had 1359 mutants, most of them in test files.
+do_not_mutate = ["cma/**/*_test.py"]
