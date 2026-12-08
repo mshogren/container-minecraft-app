@@ -33,7 +33,7 @@ jobs:
 
       - name: check the suite passes before mutating
         working-directory: ./api
-        run: uv run pytest src --quiet
+        run: uv run pytest cma --quiet
 
       - name: run the mutants
         working-directory: ./api
