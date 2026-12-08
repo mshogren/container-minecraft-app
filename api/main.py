@@ -6,11 +6,11 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from strawberry.fastapi import BaseContext, GraphQLRouter
 
-from mcm.auth import get_payload, get_token
-from mcm.schema import schema
-from mcm.server.docker_server import DockerServer
-from mcm.server.kube_server import KubernetesServer
-from mcm.settings import Settings
+from cma.auth import get_payload, get_token
+from cma.schema import schema
+from cma.server.docker_server import DockerServer
+from cma.server.kube_server import KubernetesServer
+from cma.settings import Settings
 
 
 APP_PATH = "../app"
