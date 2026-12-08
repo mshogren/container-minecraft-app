@@ -1,9 +1,6 @@
 name: mutation testing (app)
 
 on:
-  # TEMPORARY, to validate the harness on this branch. Removed before merge.
-  push:
-    branches: [ feat/mutation-testing-app ]
   pull_request:
     branches: [ master ]
     paths:
