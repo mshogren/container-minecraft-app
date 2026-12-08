@@ -99,10 +99,20 @@ jobs:
       - name: mutation testing
         working-directory: ./api
         # Report only: mutmut exits successfully whatever the score, so a weak
-        # area is information rather than a failed build.
+        # area is information rather than a failed build. The survivor list also
+        # goes to the job summary, where it is visible without downloading the
+        # artifact or opening the HTML report.
         run: |
           uv run mutmut run
-          uv run mutmut results || true
+          {
+            echo "## Mutation testing (api)"
+            echo
+            echo "Report only: a low score does not fail this job."
+            echo
+            echo '```'
+            uv run mutmut results || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: keep the mutation report
         if: always()
