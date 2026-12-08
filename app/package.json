@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "mutation": "stryker run",
     "mutation:incremental": "stryker run --incremental",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage --reporter=dot",
+    "report:coverage": "node scripts/report.mjs coverage",
+    "report:mutation": "node scripts/report.mjs mutation"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "7.3.1",

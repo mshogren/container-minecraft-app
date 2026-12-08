@@ -117,36 +117,14 @@ jobs:
       - name: lint
         run: npm run lint -w app
 
-      - name: test
-        run: npm run test -w app -- run
-
       - name: test with coverage
-        # Report only: no threshold fails the build. The summary goes to the job
-        # summary so the number is visible without opening the artifact.
+        # Runs the whole suite once and collects coverage; report only, so no
+        # threshold fails the build.
         run: npm run test:coverage -w app
 
       - name: coverage summary
         if: always()
-        run: |
-          node - <<'JS' >> "$GITHUB_STEP_SUMMARY"
-          const fs = require('node:fs');
-          const file = 'app/coverage/coverage-summary.json';
-          if (!fs.existsSync(file)) {
-            console.log('## Coverage (app)\n\nNo coverage summary was produced.');
-            process.exit(0);
-          }
-          const total = JSON.parse(fs.readFileSync(file, 'utf8')).total;
-          const row = (k, label) => `| ${label} | ${total[k].pct}% | ${total[k].covered}/${total[k].total} |`;
-          console.log('## Coverage (app)');
-          console.log('');
-          console.log('Report only: no threshold fails this job.');
-          console.log('');
-          console.log('| Metric | Percent | Covered |');
-          console.log('|---|---|---|');
-          for (const [k, label] of [['lines','Lines'],['statements','Statements'],['functions','Functions'],['branches','Branches']]) {
-            console.log(row(k, label));
-          }
-          JS
+        run: npm run report:coverage -w app >> "$GITHUB_STEP_SUMMARY"
 
       - name: keep the coverage report
         if: always()
@@ -163,39 +141,7 @@ jobs:
 
       - name: mutation summary
         if: always()
-        run: |
-          node - <<'JS' >> "$GITHUB_STEP_SUMMARY"
-          const fs = require('node:fs');
-          const file = 'app/reports/mutation.json';
-          console.log('## Mutation testing (app)');
-          console.log('');
-          if (!fs.existsSync(file)) {
-            console.log('No mutation report was produced.');
-            process.exit(0);
-          }
-          const report = JSON.parse(fs.readFileSync(file, 'utf8'));
-          const counts = {};
-          let total = 0;
-          for (const entry of Object.values(report.files ?? {})) {
-            for (const mutant of entry.mutants ?? []) {
-              counts[mutant.status] = (counts[mutant.status] ?? 0) + 1;
-              total += 1;
-            }
-          }
-          const killed = counts.Killed ?? 0;
-          const timedOut = counts.Timeout ?? 0;
-          const detected = killed + timedOut;
-          const score = total ? (100 * detected) / total : 0;
-          console.log('Report only: a low score does not fail this job.');
-          console.log('');
-          console.log('| | Mutants |');
-          console.log('|---|---|');
-          console.log(`| Total | ${total} |`);
-          for (const key of ['Killed', 'Survived', 'NoCoverage', 'Timeout', 'RuntimeError', 'CompileError', 'Ignored']) {
-            if (counts[key]) console.log(`| ${key} | ${counts[key]} |`);
-          }
-          console.log(`| **Score** | **${score.toFixed(2)}%** (killed + timeout / all) |`);
-          JS
+        run: npm run report:mutation -w app >> "$GITHUB_STEP_SUMMARY"
 
       - name: keep the mutation report
         if: always()
