@@ -120,6 +120,42 @@ jobs:
       - name: test
         run: npm run test -w app -- run
 
+      - name: test with coverage
+        # Report only: no threshold fails the build. The summary goes to the job
+        # summary so the number is visible without opening the artifact.
+        run: npm run test:coverage -w app
+
+      - name: coverage summary
+        if: always()
+        run: |
+          node - <<'JS' >> "$GITHUB_STEP_SUMMARY"
+          const fs = require('node:fs');
+          const file = 'app/coverage/coverage-summary.json';
+          if (!fs.existsSync(file)) {
+            console.log('## Coverage (app)\n\nNo coverage summary was produced.');
+            process.exit(0);
+          }
+          const total = JSON.parse(fs.readFileSync(file, 'utf8')).total;
+          const row = (k, label) => `| ${label} | ${total[k].pct}% | ${total[k].covered}/${total[k].total} |`;
+          console.log('## Coverage (app)');
+          console.log('');
+          console.log('Report only: no threshold fails this job.');
+          console.log('');
+          console.log('| Metric | Percent | Covered |');
+          console.log('|---|---|---|');
+          for (const [k, label] of [['lines','Lines'],['statements','Statements'],['functions','Functions'],['branches','Branches']]) {
+            console.log(row(k, label));
+          }
+          JS
+
+      - name: keep the coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-app
+          path: app/coverage/
+          if-no-files-found: ignore
+
       - name: compile
         run: npm run build -w app
 

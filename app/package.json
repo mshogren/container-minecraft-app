@@ -9,7 +9,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "mutation": "stryker run",
-    "mutation:incremental": "stryker run --incremental"
+    "mutation:incremental": "stryker run --incremental",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "7.3.1",
@@ -39,6 +40,7 @@
     "@typescript-eslint/eslint-plugin": "8.74.0",
     "@typescript-eslint/parser": "8.74.0",
     "@vitejs/plugin-react": "6.3.1",
+    "@vitest/coverage-v8": "5.1.2",
     "cypress": "16.5.0",
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.9",
