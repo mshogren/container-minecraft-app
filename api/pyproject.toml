@@ -20,6 +20,7 @@ dev = [
     "mutmut==3.10.0",
     "pylint",
     "pytest",
+    "pytest-cov",
 ]
 
 [tool.uv]
