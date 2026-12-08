@@ -100,23 +100,7 @@ jobs:
       - name: coverage summary
         if: always()
         working-directory: ./api
-        run: |
-          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import json, pathlib
-          print("## Coverage (api)\n")
-          f = pathlib.Path("coverage.json")
-          if not f.exists():
-              print("No coverage report was produced.")
-              raise SystemExit(0)
-          t = json.loads(f.read_text())["totals"]
-          print("Report only: no threshold fails this job.\n")
-          print("| Metric | Percent | Covered |")
-          print("|---|---|---|")
-          print(f"| Lines | {t['percent_covered']:.2f}% | {t['covered_lines']}/{t['num_statements']} |")
-          branches = t.get("num_branches") or 0
-          if branches:
-              print(f"| Branches | {100 * t['covered_branches'] / branches:.2f}% | {t['covered_branches']}/{branches} |")
-          PY
+        run: uv run python report.py coverage >> "$GITHUB_STEP_SUMMARY"
 
       - name: mutation testing
         working-directory: ./api
@@ -129,32 +113,7 @@ jobs:
       - name: mutation summary
         if: always()
         working-directory: ./api
-        run: |
-          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import json, pathlib
-          print("## Mutation testing (api)\n")
-          f = pathlib.Path("mutants/mutmut-cicd-stats.json")
-          if not f.exists():
-              print("No mutation stats were produced.")
-              raise SystemExit(0)
-          s = json.loads(f.read_text())
-          total = int(s.get("total", 0))
-          killed = int(s.get("killed", 0))
-          timeout = int(s.get("timeout", 0))
-          skipped = int(s.get("skipped", 0))
-          survived = int(s.get("survived", 0))
-          tested = max(total - skipped, 1)
-          score = 100 * (killed + timeout) / tested
-          print("Report only: a low score does not fail this job.\n")
-          print("| | Mutants |")
-          print("|---|---|")
-          print(f"| Total | {total} |")
-          print(f"| Killed | {killed} |")
-          print(f"| Survived | {survived} |")
-          print(f"| Timeout | {timeout} |")
-          print(f"| Skipped | {skipped} |")
-          print(f"| **Score** | **{score:.2f}%** |")
-          PY
+        run: uv run python report.py mutation >> "$GITHUB_STEP_SUMMARY"
 
       - name: keep the reports
         if: always()
