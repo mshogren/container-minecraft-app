@@ -1,0 +1,15 @@
+# cosmic-ray configuration for the api.
+#
+# module-path is the project root, not src/: the code imports itself as
+# `src.<module>` (from src.settings import Settings), so mutations have to live
+# in a tree where that package name still resolves. mutmut 3 refuses this
+# layout by design ("module name starts with src., which is invalid"), cosmic-ray
+# handles it.
+[cosmic-ray]
+module-path = "."
+timeout = 60.0
+excluded-modules = []
+test-command = "python -m pytest src"
+
+[cosmic-ray.distributor]
+name = "local"

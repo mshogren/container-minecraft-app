@@ -30,23 +30,43 @@ jobs:
         working-directory: ./api
         run: uv sync --locked
 
-      - name: mutate the api
+      - name: create the mutation session
         working-directory: ./api
-        # Report only: no score threshold, so survivors are reported and nothing
-        # fails. mutmut keeps its own cache between runs.
-        run: uv run --with mutmut==3.10.0 mutmut run
+        run: uv run --with cosmic-ray==8.9.0 cosmic-ray init cr.toml session.sqlite
 
-      - name: show the survivors
+      - name: check the suite passes before mutating
+        working-directory: ./api
+        run: uv run pytest src --quiet
+
+      - name: run the mutants
+        working-directory: ./api
+        # Report only: cosmic-ray never fails a build on surviving mutants.
+        run: uv run --with cosmic-ray==8.9.0 cosmic-ray exec cr.toml session.sqlite
+
+      - name: summarise
         if: always()
         working-directory: ./api
-        run: uv run --with mutmut==3.10.0 mutmut results || true
+        run: |
+          python - <<'PY'
+          import json, sqlite3, collections
+          db = sqlite3.connect("session.sqlite")
+          counts = collections.Counter()
+          for (data,) in db.execute("select test_outcome from work_results"):
+              try:
+                  counts[json.loads(data).get("test_outcome", "unknown")] += 1
+              except Exception:
+                  counts["unreadable"] += 1
+          total = sum(counts.values())
+          killed = counts.get("killed", 0)
+          print("mutants:", total, dict(counts))
+          if total:
+              print(f"mutation score: {killed / total:.2%} (killed / all mutants)")
+          PY
 
-      - name: keep the report
+      - name: keep the session
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-api
-          path: |
-            api/mutants/
-            api/.mutmut-cache
+          path: api/session.sqlite
           if-no-files-found: ignore
