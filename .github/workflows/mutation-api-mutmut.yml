@@ -4,9 +4,6 @@ name: mutation testing (api, mutmut)
 # cosmic-ray. One of the two is meant to be kept.
 
 on:
-  # TEMPORARY, to validate the harness on this branch. Removed before merge.
-  push:
-    branches: [ feat/mutation-testing-mutmut ]
   workflow_dispatch:
 
 jobs:
