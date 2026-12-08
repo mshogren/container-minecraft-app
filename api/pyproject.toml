@@ -17,6 +17,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "autopep8",
+    "mutmut==3.10.0",
     "pylint",
     "pytest",
 ]

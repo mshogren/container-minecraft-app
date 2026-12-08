@@ -96,6 +96,24 @@ jobs:
         working-directory: ./api
         run: uv run pytest
 
+      - name: mutation testing
+        working-directory: ./api
+        # Report only: mutmut exits successfully whatever the score, so a weak
+        # area is information rather than a failed build.
+        run: |
+          uv run mutmut run
+          uv run mutmut results || true
+
+      - name: keep the mutation report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-api
+          path: |
+            api/mutants/
+            api/.mutmut-cache
+          if-no-files-found: ignore
+
 
   test-app:
     needs: changes

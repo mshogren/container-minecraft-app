@@ -23,12 +23,12 @@ See [ADR-0027](../docs/decisions/0027-use-mutation-testing-for-the-api.md) for w
 To run it locally:
 
 ```
-uv run --with mutmut==3.10.0 mutmut run
-uv run --with mutmut==3.10.0 mutmut results   # what survived, by function
+uv run mutmut run
+uv run mutmut results   # what survived, by function
 ```
 
-`mutmut` is deliberately **not** a project dependency: the application's locked
-environment stays exactly as it ships, and the tool is pulled in only for the run.
+`mutmut` is a development dependency, so it comes with `uv sync` and is pinned in
+`uv.lock` like everything else the tests use.
 
 Configuration lives in `pyproject.toml` under `[tool.mutmut]`: it mutates `cma/`
 and **skips `*_test.py`**, because a mutant inside a test can only be "killed"
@@ -41,5 +41,5 @@ and cannot be killed. The score is reported, never enforced — the CI job does 
 fail on a low score. What the report is for is finding *where* the gaps are:
 `auth.py`, `server/__init__.py` and `main.py` had no tests at all at that baseline.
 
-CI runs it weekly and on pull requests that touch `api/`; the report is kept as a
-workflow artifact.
+CI runs it as a step in the `test-api` job, on every pull request that touches
+`api/`; the report is kept as a workflow artifact.

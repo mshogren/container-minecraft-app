@@ -16,8 +16,8 @@ Which tool should measure that for the API, and how should its result be used?
 * The answer has to be comparable with the app, which uses StrykerJS.
 * The API imports itself as `cma.<module>`, so the tool must tolerate an
   arbitrary package name.
-* It must run unattended in CI, within a reasonable time, without adding a
-  dependency to the application's own environment.
+* It must run unattended in CI, within a reasonable time, and fit the existing
+  `test-api` job rather than adding a workflow that duplicates its setup.
 * It must not turn red builds into a second, unexplained source of failures
   while the baseline is still being understood.
 
@@ -34,6 +34,10 @@ magnitude (28 seconds against 6 minutes 35 seconds for the same code), which
 makes it affordable on every pull request rather than only weekly, and because
 its configuration lives in `pyproject.toml` next to the other tooling
 configuration.
+
+`mutmut` is a **development dependency** in `api/pyproject.toml`, so it is part of
+the locked environment the tests already use, and it runs as a step inside the
+existing `test-api` job — no second workflow, no second `uv sync`.
 
 The score is **reported, never enforced**: `mutmut` exits successfully whatever
 the score, so a weak area shows up as information rather than a failed build.
