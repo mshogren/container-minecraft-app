@@ -1,9 +1,6 @@
 name: mutation testing (api)
 
 on:
-  # TEMPORARY, to validate the harness on this branch. Removed before merge.
-  push:
-    branches: [ feat/mutation-testing-api ]
   schedule:
     # Mondays 08:00 UTC (02:00 America/Edmonton): a full pass, unasked.
     - cron: '0 8 * * 1'
