@@ -190,6 +190,9 @@ jobs:
         env:
           CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
         with:
+          # Both runs publish a job summary; without distinct titles they read as
+          # one run split in two.
+          summary-title: Cypress — Docker
           working-directory: ./app
           install: false
           start: docker run -p 8000:80 -e CURSEFORGE_API_KEY -v /var/run/docker.sock:/var/run/docker.sock containerminecraftapp:test
@@ -233,6 +236,7 @@ jobs:
           # exposes as config.
           KUBERNETES_NAMESPACE: minecraft
         with:
+          summary-title: Cypress — Kubernetes
           working-directory: ./app
           install: false
           browser: chrome
