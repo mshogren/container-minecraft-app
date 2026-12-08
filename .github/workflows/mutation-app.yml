@@ -7,7 +7,7 @@ on:
       - 'app/**'
       - '.github/workflows/mutation-app.yml'
   schedule:
-    # Mondays 07:00 UTC (01:00 America/Edmonton): a full run, while nobody waits.
+    # Mondays 07:00 UTC (01:00 America/Edmonton): a full pass, unasked.
     - cron: '0 7 * * 1'
   workflow_dispatch:
 
@@ -15,60 +15,9 @@ env:
   NODE_VERSION: '26'
 
 jobs:
-  changed:
-    # Pull requests mutate only the files they touch; a full run on every PR
-    # would re-run the suite for every mutant in the app.
-    if: github.event_name == 'pull_request'
+  app:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-
-      - name: list changed source files
-        id: changed
-        run: |
-          files=$(git diff --name-only --diff-filter=ACM origin/${{ github.base_ref }}...HEAD -- app/src \
-            | grep -E '\.tsx?$' | grep -vE '\.test\.tsx?$' | sed 's|^app/||' | paste -sd, -)
-          echo "files=$files" >> "$GITHUB_OUTPUT"
-          if [ -z "$files" ]; then
-            echo "No mutable source files changed; nothing to do."
-          else
-            echo "Mutating: $files"
-          fi
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        if: steps.changed.outputs.files != ''
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
-
-      - name: install dependencies
-        if: steps.changed.outputs.files != ''
-        run: npm ci
-
-      - name: mutate changed files
-        if: steps.changed.outputs.files != ''
-        working-directory: ./app
-        # Report only: no thresholds enforce a score yet, so a weak spot shows
-        # up without failing the pull request.
-        run: npx stryker run --mutate "${{ steps.changed.outputs.files }}"
-
-      - name: keep the report
-        if: always() && steps.changed.outputs.files != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mutation-app-changed
-          path: app/reports/
-          if-no-files-found: ignore
-
-  full:
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -84,12 +33,14 @@ jobs:
 
       - name: mutate the app
         working-directory: ./app
+        # Report only: no thresholds enforce a score, so a weak spot is
+        # reported without failing the pull request.
         run: npm run mutation
 
       - name: keep the report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-app-full
+          name: mutation-app
           path: app/reports/
           if-no-files-found: ignore
