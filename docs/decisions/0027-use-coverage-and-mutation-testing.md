@@ -43,8 +43,14 @@ For the api's mutation tool, two implementations were measured on identical code
 
 Chosen option: **coverage and mutation testing together, for both layers**.
 
-* **App:** StrykerJS with its vitest runner.
-* **API:** mutmut, with pytest coverage alongside it.
+* **App coverage:** `@vitest/coverage-v8`, chosen over `@vitest/coverage-istanbul`
+  for speed on a Vite/React project. The include list is explicit, because the
+  include list is the denominator: without it, files no test imports are absent
+  rather than uncovered, and the percentage describes only what was already
+  tested.
+* **App mutation:** StrykerJS with its vitest runner.
+* **API mutation:** mutmut. API coverage follows with the same shape (pytest
+  coverage reported, not enforced); it is not in place yet.
 
 Both are **report-only at first**: they publish a number and never fail a build.
 A threshold is added only once the baseline is understood and agreed, and it is
@@ -53,6 +59,23 @@ chosen per layer, because the two measure different code in different ways.
 Test tooling is a development dependency in each layer's own manifest
 (`app/package.json`, `api/pyproject.toml`), pinned in the lockfile, so the
 runtime environment is untouched.
+
+### The two measurements disagree, which is the point
+
+The app's first coverage run and first mutation run, on the same commit:
+
+| | app |
+|---|---|
+| lines | 91.09% |
+| statements | 90.69% |
+| functions | 85.88% |
+| branches | 70.07% |
+| **mutation score** | **57.28%** |
+
+Coverage says the tests reach most of the code. Mutation says they would not
+notice roughly two in five changes to it. Either number alone would mislead:
+coverage alone reads as healthy, mutation alone reads as a weak suite when much
+of the gap is simply code no test touches.
 
 ### mutmut or cosmic-ray for the api
 
