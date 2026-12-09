@@ -4,7 +4,6 @@ from datetime import datetime
 from typing import Annotated, List, Union
 
 import strawberry
-from ..settings import SchemaLabels as labels
 
 from .image import Image
 from .model import StatusEnum, TypeEnum
@@ -13,91 +12,93 @@ from .volume import Volume
 
 
 @strawberry.type(
-    name=labels.SERVER_TYPE_NAME,
-    description=labels.SERVER_TYPE_DESCRIPTION)
+    name="Server",
+    description="A Minecraft server container")
 class ServerSchemaType:
     # pylint: disable=too-few-public-methods
     created: datetime = strawberry.field(
-        name=labels.SERVER_CREATED_FIELD_NAME,
-        description=labels.SERVER_CREATED_FIELD_DESCRIPTION)
+        name="created",
+        description="The date/time the server container was created")
     game_version: str = strawberry.field(
-        name=labels.SERVER_GAMEVERSION_FIELD_NAME,
-        description=labels.SERVER_GAMEVERSION_FIELD_DESCRIPTION)
+        name="gameVersion",
+        description="The Minecraft game version that the server container is running")
     id: strawberry.ID = strawberry.field(
-        name=labels.SERVER_ID_FIELD_NAME,
-        description=labels.SERVER_ID_FIELD_DESCRIPTION)
+        name="id",
+        description="The id of the server container")
     image: Image = strawberry.field(
-        name=labels.SERVER_IMAGE_FIELD_NAME,
-        description=labels.SERVER_IMAGE_FIELD_DESCRIPTION)
+        name="image",
+        description="The image used by the server container")
     name: str = strawberry.field(
-        name=labels.SERVER_NAME_FIELD_NAME,
-        description=labels.SERVER_NAME_FIELD_DESCRIPTION)
+        name="name",
+        description="The name of the server container")
     owner: str = strawberry.field(
-        name=labels.SERVER_OWNER_FIELD_NAME,
-        description=labels.SERVER_OWNER_FIELD_DESCRIPTION)
+        name="owner",
+        description="The owner of the server container")
     ports: List[Port] = strawberry.field(
-        name=labels.SERVER_PORTS_FIELD_NAME,
-        description=labels.SERVER_PORTS_FIELD_DESCRIPTION)
+        name="ports",
+        description="A collections of ports published by the server container")
     started: datetime = strawberry.field(
-        name=labels.SERVER_STARTED_FIELD_NAME,
-        description=labels.SERVER_STARTED_FIELD_DESCRIPTION)
+        name="started",
+        description="The date/time the server container was last started")
     status: StatusEnum = strawberry.field(
-        name=labels.SERVER_STATUS_FIELD_NAME,
-        description=labels.SERVER_STATUS_FIELD_DESCRIPTION)
+        name="status",
+        description="The status of the server container")
     type: TypeEnum = strawberry.field(
-        name=labels.SERVER_TYPE_FIELD_NAME,
-        description=labels.SERVER_TYPE_FIELD_DESCRIPTION)
+        name="type",
+        description="The type of Minecraft game the the server container is running")
     volumes: List[Volume] = strawberry.field(
-        name=labels.SERVER_VOLUMES_FIELD_NAME,
-        description=labels.SERVER_VOLUMES_FIELD_DESCRIPTION)
+        name="volumes",
+        description="A collection of volumes bound to the server container")
 
 
 @strawberry.input(
-    name=labels.ADDVANILLASERVERINPUT_TYPE_NAME,
-    description=labels.ADDVANILLASERVERINPUT_TYPE_DESCRIPTION)
+    name="AddVanillaServerInput",
+    description="A type that encapsulates the information required by the addVanillaServer "
+                "mutation")
 class AddVanillaServerInput:
     # pylint: disable=too-few-public-methods
     name: str = strawberry.field(
-        name=labels.ADDVANILLASERVERINPUT_NAME_FIELD_NAME,
-        description=labels.ADDVANILLASERVERINPUT_NAME_FIELD_DESCRIPTION)
+        name="name",
+        description="The name of the Minecraft Server to be added")
     version: str = strawberry.field(
-        name=labels.ADDVANILLASERVERINPUT_VERSION_FIELD_NAME,
-        description=labels.ADDVANILLASERVERINPUT_VERSION_FIELD_DESCRIPTION)
+        name="version",
+        description="The version of the Minecraft Server to be added")
 
 
 @strawberry.input(
-    name=labels.ADDCURSEFORGESERVERINPUT_TYPE_NAME,
-    description=labels.ADDCURSEFORGESERVERINPUT_TYPE_DESCRIPTION)
+    name="AddCurseforgeServerInput",
+    description="A type that encapsulates the information required by the addCurseforgeServer "
+                "mutation")
 class AddCurseforgeServerInput:
     # pylint: disable=too-few-public-methods
     modpack_id: str = strawberry.field(
-        name=labels.ADDCURSEFORGESERVERINPUT_MODPACKID_FIELD_NAME,
-        description=labels.ADDCURSEFORGESERVERINPUT_MODPACKID_FIELD_DESCRIPTION)
+        name="modpackId",
+        description="The modpack id")
     name: str = strawberry.field(
-        name=labels.ADDCURSEFORGESERVERINPUT_NAME_FIELD_NAME,
-        description=labels.ADDCURSEFORGESERVERINPUT_NAME_FIELD_DESCRIPTION)
+        name="name",
+        description="The name of the Minecraft Server to be added")
 
 
 @strawberry.type(
-    name=labels.SERVERSUCCESS_TYPE_NAME,
-    description=labels.SERVERSUCCESS_TYPE_DESCRIPTION)
+    name="ServerSuccess",
+    description="A type that encapsulates the information returned by successful Server mutation")
 class ServerSuccess:
     # pylint: disable=too-few-public-methods
     server: ServerSchemaType = strawberry.field(
-        name=labels.SERVERSUCCESS_SERVER_FIELD_NAME,
-        description=labels.SERVERSUCCESS_SERVER_FIELD_DESCRIPTION)
+        name="server",
+        description="The details of the Minecraft server added by the Server mutation")
 
 
 @strawberry.type(
-    name=labels.SERVERERROR_TYPE_NAME,
-    description=labels.SERVERERROR_TYPE_DESCRIPTION)
+    name="ServerError",
+    description="A type that encapsulates error information returned by the Server mutation")
 class ServerError:
     # pylint: disable=too-few-public-methods
     error: str = strawberry.field(
-        name=labels.SERVERERROR_ERROR_FIELD_NAME,
-        description=labels.SERVERERROR_ERROR_FIELD_DESCRIPTION)
+        name="error",
+        description="An error return by the Server mutation")
 
 
 ServerResponse = Annotated[Union[ServerSuccess, ServerError], strawberry.union(
-    name=labels.SERVERRESPONSE_TYPE_NAME,
-    description=labels.SERVERRESPONSE_TYPE_DESCRIPTION)]
+    name="ServerResponse",
+    description="A union type used for returning the result of the Server mutation")]

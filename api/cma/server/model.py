@@ -4,31 +4,30 @@ from typing import List, Optional
 
 import strawberry
 from pydantic import BaseModel, Field
-from ..settings import SchemaLabels as labels
 
 
 @strawberry.enum(
-    name=labels.TYPE_ENUM_NAME,
-    description=labels.TYPE_ENUM_DESCRIPTION)
+    name="TypeEnum",
+    description="An enumeration of the possible Minecraft game types")
 class TypeEnum(Enum):
     CURSEFORGE = strawberry.enum_value(
-        "CURSEFORGE", description=labels.TYPE_ENUM_CURSEFORGE_DESCRIPTION)
+        "CURSEFORGE", description="A Minecraft game running with a CurseForge Modpack")
     FABRIC = strawberry.enum_value(
-        "FABRIC", description=labels.TYPE_ENUM_FABRIC_DESCRIPTION)
+        "FABRIC", description="A Minecraft game running with the Fabric loader")
     FORGE = strawberry.enum_value(
-        "FORGE", description=labels.TYPE_ENUM_FORGE_DESCRIPTION)
+        "FORGE", description="A Minecraft game running with the Forge loader")
     VANILLA = strawberry.enum_value(
-        "VANILLA", description=labels.TYPE_ENUM_VANILLA_DESCRIPTION)
+        "VANILLA", description="A vanilla Minecraft game")
 
 
 @strawberry.enum(
-    name=labels.STATUS_ENUM_NAME,
-    description=labels.STATUS_ENUM_DESCRIPTION)
+    name="StatusEnum",
+    description="An enumeration of the possible server statuses")
 class StatusEnum(Enum):
     AVAILABLE = strawberry.enum_value(
-        "AVAILABLE", description=labels.STATUS_ENUM_AVAILABLE_DESCRIPTION)
+        "AVAILABLE", description="An available server")
     UNAVAILABLE = strawberry.enum_value(
-        "UNAVAILABLE", description=labels.STATUS_ENUM_UNAVAILABLE_DESCRIPTION)
+        "UNAVAILABLE", description="An unavailable server")
 
 
 class EnvironmentModel(BaseModel):

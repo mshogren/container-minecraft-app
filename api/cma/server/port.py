@@ -1,7 +1,6 @@
 from typing import Optional
 
 import strawberry
-from ..settings import SchemaLabels as labels
 
 
 def parse_host_ports(host_ports) -> Optional[int]:
@@ -14,16 +13,16 @@ def parse_host_ports(host_ports) -> Optional[int]:
 
 
 @ strawberry.type(
-    name=labels.PORT_TYPE_NAME,
-    description=labels.PORT_TYPE_DESCRIPTION)
+    name="Port",
+    description="A port published by a Minecraft server container")
 class Port:
     # pylint: disable=too-few-public-methods
     host_port: Optional[int] = strawberry.field(
-        name=labels.PORT_HOSTPORT_FIELD_NAME,
-        description=labels.PORT_HOSTPORT_FIELD_DESCRIPTION)
+        name="hostPort",
+        description="The port on the host an exposed port is mapped to")
     port: str = strawberry.field(
-        name=labels.PORT_PORT_FIELD_NAME,
-        description=labels.PORT_PORT_FIELD_DESCRIPTION)
+        name="port",
+        description="The port exposed by a Minecraft server container")
 
     def __init__(self, port: str, host_ports):
         self.port = port
