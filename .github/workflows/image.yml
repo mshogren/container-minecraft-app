@@ -146,8 +146,39 @@ jobs:
       - name: lint
         run: npm run lint -w app
 
-      - name: test
-        run: npm run test -w app -- run
+      - name: test with coverage
+        # Runs the whole suite once and collects coverage; report only, so no
+        # threshold fails the build.
+        run: npm run test:coverage -w app
+
+      - name: coverage summary
+        if: always()
+        run: npm run report:coverage -w app >> "$GITHUB_STEP_SUMMARY"
+
+      - name: keep the coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-app
+          path: app/coverage/
+          if-no-files-found: ignore
+
+      - name: mutation testing
+        # Report only: Stryker exits successfully whatever the score, so a weak
+        # area is information rather than a failed build.
+        run: npm run mutation -w app
+
+      - name: mutation summary
+        if: always()
+        run: npm run report:mutation -w app >> "$GITHUB_STEP_SUMMARY"
+
+      - name: keep the mutation report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-app
+          path: app/reports/
+          if-no-files-found: ignore
 
       - name: compile
         run: npm run build -w app

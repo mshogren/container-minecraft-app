@@ -15,6 +15,25 @@ export default defineConfig(({ mode }) => {
       globals: true,
       environment: 'jsdom',
       setupFiles: ['./src/setup.ts'],
+      // Vitest adds its github-actions reporter whenever GITHUB_ACTIONS is set,
+      // and that reporter appends a "Vitest Test Report" block to the job
+      // summary — once per test run. Under Stryker that is once per mutant, so
+      // the summary became hundreds of near-identical blocks. Naming reporters
+      // explicitly replaces the defaults, including that one; only do it in CI
+      // so a local `npm test` keeps the normal reporter.
+      ...(process.env.GITHUB_ACTIONS ? { reporters: ['dot'] } : {}),
+      coverage: {
+        provider: 'v8',
+        // The include list is the denominator: without it, files no test
+        // imports are simply absent and the percentage describes only the code
+        // that was already tested.
+        include: ['src/**/*.{ts,tsx}'],
+        exclude: ['src/**/*.test.tsx', 'src/main.tsx', 'src/vite-env.d.ts'],
+        reporter: ['text-summary', 'html', 'json-summary'],
+        // Report only, like mutation testing: no threshold fails a build until
+        // the baseline is understood.
+        thresholds: {},
+      },
     },
     plugins: [
       react(),
