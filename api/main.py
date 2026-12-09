@@ -1,6 +1,6 @@
 from functools import cached_property
-from os.path import join
-from fastapi import Depends, FastAPI
+from pathlib import Path
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -13,7 +13,7 @@ from cma.server.kube_server import KubernetesServer
 from cma.settings import Settings
 
 
-APP_PATH = "../app"
+APP_PATH = Path("../app").resolve()
 
 
 class CustomContext(BaseContext):
@@ -70,7 +70,12 @@ def config():
 @app.get('/{resource:path}', include_in_schema=False)
 def static(resource: str):
     file_name = "index.html" if "." not in resource else resource
-    return FileResponse(path=join(APP_PATH, file_name))
+    # resolve() collapses ".." and symlinks, so a request such as
+    # /..%2f..%2f..%2fetc%2fpasswd cannot escape the app directory
+    path = (APP_PATH / file_name).resolve()
+    if not path.is_relative_to(APP_PATH) or not path.is_file():
+        raise HTTPException(status_code=404)
+    return FileResponse(path=path)
 
 
-app.mount("/", StaticFiles(directory=APP_PATH, html=True), name="app")
+app.mount("/", StaticFiles(directory=str(APP_PATH), html=True), name="app")
