@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "mutation": "stryker run",
     "mutation:incremental": "stryker run --incremental",
-    "test:coverage": "vitest run --coverage --reporter=dot",
+    "test:coverage": "vitest run --coverage",
     "report:coverage": "node scripts/report.mjs coverage",
     "report:mutation": "node scripts/report.mjs mutation"
   },

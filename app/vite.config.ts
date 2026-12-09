@@ -15,6 +15,12 @@ export default defineConfig(({ mode }) => {
       globals: true,
       environment: 'jsdom',
       setupFiles: ['./src/setup.ts'],
+      // Vitest adds its github-actions reporter whenever GITHUB_ACTIONS is set,
+      // and that reporter appends a "Vitest Test Report" block to the job
+      // summary — once per test run. Under Stryker that is once per mutant, so
+      // the summary became hundreds of near-identical blocks. Naming reporters
+      // explicitly replaces the defaults, including that one.
+      reporters: ['dot'],
       coverage: {
         provider: 'v8',
         // The include list is the denominator: without it, files no test
