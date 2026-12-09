@@ -229,7 +229,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: End-to-end tests
-        uses: cypress-io/github-action@0ed14f5d30c4ad6e5e8ffb6f57dbb69150137a3f # v7.4.10
+        uses: cypress-io/github-action@0e7f4b3b230a150d0d6fc4ab044a593e2c497601 # v7.4.11
         env:
           CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
         with:
@@ -272,7 +272,7 @@ jobs:
           kubectl -n minecraft rollout status deployment/minecraft-app --timeout=120s
 
       - name: End-to-end tests (Kubernetes)
-        uses: cypress-io/github-action@0ed14f5d30c4ad6e5e8ffb6f57dbb69150137a3f # v7.4.10
+        uses: cypress-io/github-action@0e7f4b3b230a150d0d6fc4ab044a593e2c497601 # v7.4.11
         env:
           # The cleanup task shells out to kubectl; this one really is an
           # environment variable, unlike the Kubernetes flag, which Cypress
