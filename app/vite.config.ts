@@ -30,9 +30,10 @@ export default defineConfig(({ mode }) => {
         include: ['src/**/*.{ts,tsx}'],
         exclude: ['src/**/*.test.tsx', 'src/main.tsx', 'src/vite-env.d.ts'],
         reporter: ['text-summary', 'html', 'json-summary'],
-        // Report only, like mutation testing: no threshold fails a build until
-        // the baseline is understood.
-        thresholds: {},
+        // Floors, not targets: the baseline on 2026-12-08 was lines 91.09,
+        // statements 90.69, functions 85.88, branches 70.07. A build fails if it
+        // drops below, so the numbers cannot quietly erode.
+        thresholds: { lines: 91, statements: 90, functions: 85, branches: 70 },
       },
     },
     plugins: [

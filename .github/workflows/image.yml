@@ -95,7 +95,9 @@ jobs:
       - name: test with pytest and coverage
         working-directory: ./api
         # Report only: no threshold fails the build.
-        run: uv run pytest --cov=cma --cov-report=term --cov-report=json:coverage.json
+        # The floor is the 2026-12-08 baseline (68%); it fails the build rather
+        # than reporting a drop.
+        run: uv run pytest --cov=cma --cov-report=term --cov-report=json:coverage.json --cov-fail-under=68
 
       - name: coverage summary
         if: always()
@@ -109,6 +111,12 @@ jobs:
         run: |
           uv run mutmut run
           uv run mutmut export-cicd-stats
+
+      - name: mutation threshold
+        working-directory: ./api
+        # mutmut has no threshold of its own, so the floor is enforced here: the
+        # 2026-12-08 baseline was 21.34%, the floor is 20%.
+        run: uv run python report.py check --floor 20
 
       - name: mutation summary
         if: always()

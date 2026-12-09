@@ -1,4 +1,4 @@
-from report import render_coverage, render_mutation
+from report import mutation_score, render_coverage, render_mutation
 
 
 class TestRenderCoverage:
@@ -38,3 +38,17 @@ class TestRenderMutation:
 
         assert "| Skipped | 5 |" in md
         assert "**80.00%**" in md
+
+
+class TestMutationScore:
+    @staticmethod
+    def test_counts_killed_and_timeouts_over_tested():
+        assert mutation_score({"total": 10, "killed": 3, "timeout": 1, "survived": 6}) == 40.0
+
+    @staticmethod
+    def test_skipped_mutants_are_excluded_from_the_denominator():
+        assert mutation_score({"total": 10, "killed": 4, "skipped": 5, "survived": 1}) == 80.0
+
+    @staticmethod
+    def test_empty_run_scores_zero_rather_than_dividing_by_zero():
+        assert mutation_score({}) == 0.0

@@ -4,8 +4,9 @@ The workflow used to carry these as inline heredocs; keeping them here means
 they can be read, tested and changed without editing YAML.
 
 Usage, from the api directory:
-    uv run python report.py coverage   # reads coverage.json
-    uv run python report.py mutation   # reads mutants/mutmut-cicd-stats.json
+    uv run python report.py coverage            # reads coverage.json
+    uv run python report.py mutation            # reads mutants/mutmut-cicd-stats.json
+    uv run python report.py check --floor 20    # fails if the score is below
 """
 
 from __future__ import annotations
@@ -48,7 +49,7 @@ def render_mutation(stats: dict) -> str:
     lines = [
         "## Mutation testing (api)",
         "",
-        "Report only: a low score does not fail this job.",
+        "A separate step fails the build below the floor; this table is the detail.",
         "",
         "| | Mutants |",
         "|---|---|",
@@ -62,24 +63,52 @@ def render_mutation(stats: dict) -> str:
     return "\n".join(lines)
 
 
-def main(argv: list[str]) -> int:
-    if len(argv) != 2 or argv[1] not in {"coverage", "mutation"}:
-        print("usage: report.py {coverage|mutation}", file=sys.stderr)
-        return 2
+def mutation_score(stats: dict) -> float:
+    """Percentage of tested mutants that were detected."""
+    total = int(stats.get("total", 0))
+    killed = int(stats.get("killed", 0))
+    timed_out = int(stats.get("timeout", 0))
+    skipped = int(stats.get("skipped", 0))
+    return 100 * (killed + timed_out) / max(total - skipped, 1)
 
-    if argv[1] == "coverage":
+
+def check_floor(argv: list[str]) -> int:
+    """Exit 1 when the mutation score is below the floor given after --floor."""
+    floor = float(argv[argv.index("--floor") + 1]) if "--floor" in argv else 0.0
+    if not MUTATION_PATH.exists():
+        print("no mutation stats found; cannot check the floor", file=sys.stderr)
+        return 1
+    score = mutation_score(json.loads(MUTATION_PATH.read_text(encoding="utf-8")))
+    print(f"mutation score {score:.2f}%, floor {floor:.2f}%")
+    if score < floor:
+        print("below the floor", file=sys.stderr)
+        return 1
+    return 0
+
+
+def report(kind: str) -> int:
+    """Print the Markdown for one report; missing input is a note, not an error."""
+    if kind == "coverage":
         if not COVERAGE_PATH.exists():
             print("## Coverage (api)\n\nNo coverage report was produced.")
             return 0
         totals = json.loads(COVERAGE_PATH.read_text(encoding="utf-8"))["totals"]
         print(render_coverage(totals))
         return 0
-
     if not MUTATION_PATH.exists():
         print("## Mutation testing (api)\n\nNo mutation stats were produced.")
         return 0
     print(render_mutation(json.loads(MUTATION_PATH.read_text(encoding="utf-8"))))
     return 0
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) < 2 or argv[1] not in {"coverage", "mutation", "check"}:
+        print("usage: report.py {coverage|mutation|check --floor N}", file=sys.stderr)
+        return 2
+    if argv[1] == "check":
+        return check_floor(argv)
+    return report(argv[1])
 
 
 if __name__ == "__main__":
