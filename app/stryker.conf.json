@@ -25,5 +25,7 @@
     "low": 60,
     "break": null
   },
-  "logLevel": "warn"
+  "logLevel": "warn",
+  "incremental": true,
+  "incrementalFile": "reports/stryker-incremental.json"
 }
