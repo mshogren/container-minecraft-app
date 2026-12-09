@@ -163,10 +163,22 @@ jobs:
           path: app/coverage/
           if-no-files-found: ignore
 
+      - name: restore Stryker's incremental results
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/reports/stryker-incremental.json
+          # Keyed by branch so a pull request reuses its own previous results;
+          # the restore-keys prefix lets a new branch start from master's.
+          key: stryker-incremental-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            stryker-incremental-${{ github.ref_name }}-
+            stryker-incremental-master-
+
       - name: mutation testing
         # Report only: Stryker exits successfully whatever the score, so a weak
-        # area is information rather than a failed build.
-        run: npm run mutation -w app
+        # area is information rather than a failed build. Incremental reuses the
+        # results above, so only changed mutants are tested again.
+        run: npm run mutation -w app -- --incremental
 
       - name: mutation summary
         if: always()
