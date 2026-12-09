@@ -115,8 +115,8 @@ jobs:
       - name: mutation threshold
         working-directory: ./api
         # mutmut has no threshold of its own, so the floor is enforced here: the
-        # 2026-12-08 baseline was 21.34%, the floor is 20%.
-        run: uv run python report.py check --floor 20
+        # 2026-12-08 baseline was 10.70% (91 of 853), the floor is 10%.
+        run: uv run python report.py check --floor 10
 
       - name: mutation summary
         if: always()

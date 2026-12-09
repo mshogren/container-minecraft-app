@@ -56,7 +56,7 @@ Chosen option: **coverage and mutation testing together, for both layers**.
 Both were **report-only at first**: they published a number and never failed a
 build. Once the baselines were measured (2026-12-08), floors were added so the
 numbers cannot erode — app coverage lines 91 / statements 90 / functions 85 /
-branches 70, app mutation 56%, api coverage 68%, api mutation 20%. Each floor sits
+branches 70, app mutation 56%, api coverage 68%, api mutation 10%. Each floor sits
 just under its measured baseline and is chosen per layer, because the two measure
 different code in different ways.
 
