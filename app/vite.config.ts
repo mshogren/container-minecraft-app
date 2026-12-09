@@ -1,6 +1,12 @@
 /// <reference types="vitest" />
 import { defineConfig, UserConfig } from 'vite';
-import thresholds from '../.ci/thresholds.json';
+import { readFileSync } from 'node:fs';
+
+// Read rather than import: Vite cannot resolve a JSON import from outside the
+// app root, and a plain import would need import attributes.
+const thresholds = JSON.parse(
+  readFileSync(new URL('../.ci/thresholds.json', import.meta.url), 'utf8'),
+) as { app: { coverage: Record<string, number> } };
 import react from '@vitejs/plugin-react';
 import checker from 'vite-plugin-checker';
 import purgeCSSPlugin from '@fullhuman/postcss-purgecss';
