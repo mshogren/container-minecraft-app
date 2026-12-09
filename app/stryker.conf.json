@@ -10,9 +10,8 @@
     "!src/vite-env.d.ts"
   ],
   "reporters": [
-    "dots",
-    "html",
-    "json"
+    "json",
+    "html"
   ],
   "htmlReporter": {
     "fileName": "reports/mutation.html"
@@ -25,5 +24,6 @@
     "high": 80,
     "low": 60,
     "break": null
-  }
+  },
+  "logLevel": "warn"
 }
