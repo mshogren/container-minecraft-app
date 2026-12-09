@@ -24,6 +24,15 @@ class NonMinecraftServerError(Exception):
     pass
 
 
+class ServerNotFoundError(Exception):
+    """No server with that name exists.
+
+    A separate error from NonMinecraftServerError because the two mean different
+    things to a caller: one is a typo or a deleted server, the other is a
+    container that exists but is not ours.
+    """
+
+
 class ServerModel(BaseModel):
     name: str
     image: str = Settings().default_image

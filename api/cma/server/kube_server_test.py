@@ -1,5 +1,9 @@
 from types import SimpleNamespace
 
+import pytest
+from kubernetes.client import ApiException
+
+from . import ServerNotFoundError, kube_server
 from .kube_server import parse_deployment
 
 
@@ -30,3 +34,27 @@ class TestParseDeployment:
             deployment({"container-minecraft-app.owner.name": "Michael"}))
 
         assert server.owner == "Michael"
+
+
+class TestGetServerNotFound:
+    @staticmethod
+    def test_missing_deployment_raises_server_not_found(monkeypatch):
+        def missing(*_args, **_kwargs):
+            raise ApiException(status=404, reason="Not Found")
+
+        monkeypatch.setattr(kube_server, "get_client",
+                            lambda: SimpleNamespace(read_namespaced_deployment=missing))
+
+        with pytest.raises(ServerNotFoundError):
+            kube_server.KubernetesServer(user=None).get_server("gone")
+
+    @staticmethod
+    def test_other_api_errors_still_propagate(monkeypatch):
+        def forbidden(*_args, **_kwargs):
+            raise ApiException(status=403, reason="Forbidden")
+
+        monkeypatch.setattr(kube_server, "get_client",
+                            lambda: SimpleNamespace(read_namespaced_deployment=forbidden))
+
+        with pytest.raises(ApiException):
+            kube_server.KubernetesServer(user=None).get_server("denied")
