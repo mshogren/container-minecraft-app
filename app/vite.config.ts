@@ -1,5 +1,6 @@
 /// <reference types="vitest" />
 import { defineConfig, UserConfig } from 'vite';
+import thresholds from '../.ci/thresholds.json';
 import react from '@vitejs/plugin-react';
 import checker from 'vite-plugin-checker';
 import purgeCSSPlugin from '@fullhuman/postcss-purgecss';
@@ -32,7 +33,9 @@ export default defineConfig(({ mode }) => {
         reporter: ['text-summary', 'html', 'json-summary'],
         // Report only, like mutation testing: no threshold fails a build until
         // the baseline is understood.
-        thresholds: {},
+        // Floors, not targets: they live in .ci/thresholds.json so the ratchet
+        // can raise them, and a build fails if coverage drops below.
+        thresholds: thresholds.app.coverage,
       },
     },
     plugins: [

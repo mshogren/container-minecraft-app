@@ -94,8 +94,10 @@ jobs:
 
       - name: test with pytest and coverage
         working-directory: ./api
-        # Report only: no threshold fails the build.
-        run: uv run pytest --cov=cma --cov-report=term --cov-report=json:coverage.json
+        # The floor comes from .ci/thresholds.json, which the ratchet raises.
+        run: |
+          floor=$(node -p "require('./../.ci/thresholds.json').api.coverage")
+          uv run pytest --cov=cma --cov-report=term --cov-report=json:coverage.json --cov-fail-under="$floor"
 
       - name: coverage summary
         if: always()
@@ -109,6 +111,13 @@ jobs:
         run: |
           uv run mutmut run
           uv run mutmut export-cicd-stats
+
+      - name: mutation threshold
+        working-directory: ./api
+        # mutmut has no threshold of its own; the floor comes from the same file.
+        run: |
+          floor=$(node -p "require('./../.ci/thresholds.json').api.mutation")
+          uv run python report.py check --floor "$floor"
 
       - name: mutation summary
         if: always()
@@ -182,6 +191,49 @@ jobs:
 
       - name: compile
         run: npm run build -w app
+
+  ratchet:
+    # Raise the floors when a measurement beats them. Master only: a pull request
+    # must not move the numbers it is being judged against.
+    needs: [test-api, test-app]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          path: artifacts
+
+      - name: lay the reports out where the ratchet expects them
+        run: |
+          mkdir -p app api
+          [ -d artifacts/coverage-app ] && cp -r artifacts/coverage-app app/coverage || true
+          [ -d artifacts/mutation-app ] && cp -r artifacts/mutation-app app/reports || true
+          [ -d artifacts/api-reports ] && cp -r artifacts/api-reports/. api/ || true
+
+      - name: test the ratchet
+        run: node --test ".ci/*.test.mjs"
+
+      - name: ratchet
+        id: ratchet
+        run: node .ci/ratchet.mjs --github-output
+
+      - name: commit the raised floors
+        if: steps.ratchet.outputs.changed == 'true'
+        run: |
+          git config user.name "mnbot"
+          git config user.email "mnbot@users.noreply.github.com"
+          git add .ci/thresholds.json
+          git commit -m "chore(ci): raise the coverage and mutation floors
+
+          Measured on master after a green run; floors never go down, and a raise
+          needs a margin so a lucky run does not lock in."
+          git push
+
 
   release:
     needs: [test-api, test-app]

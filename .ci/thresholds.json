@@ -1,0 +1,10 @@
+{
+  "app": {
+    "coverage": { "lines": 91, "statements": 90, "functions": 85, "branches": 70 },
+    "mutation": 56
+  },
+  "api": {
+    "coverage": 68,
+    "mutation": 10
+  }
+}
