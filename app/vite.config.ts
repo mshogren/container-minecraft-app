@@ -2,11 +2,20 @@
 import { defineConfig, UserConfig } from 'vite';
 import { readFileSync } from 'node:fs';
 
-// Read rather than import: Vite cannot resolve a JSON import from outside the
-// app root, and a plain import would need import attributes.
-const thresholds = JSON.parse(
-  readFileSync(new URL('../.ci/thresholds.json', import.meta.url), 'utf8'),
-) as { app: { coverage: Record<string, number> } };
+// The floors live in .ci/thresholds.json, which the ratchet raises. Read rather
+// than import: Vite cannot resolve a JSON import from outside the app root.
+// The fallback matters because Stryker loads this config from a sandbox copy
+// where the repository path does not exist.
+const FALLBACK_COVERAGE = { lines: 91, statements: 90, functions: 85, branches: 70 };
+
+function coverageFloors(): Record<string, number> {
+  try {
+    const raw = readFileSync(new URL('../.ci/thresholds.json', import.meta.url), 'utf8');
+    return JSON.parse(raw).app.coverage;
+  } catch {
+    return FALLBACK_COVERAGE;
+  }
+}
 import react from '@vitejs/plugin-react';
 import checker from 'vite-plugin-checker';
 import purgeCSSPlugin from '@fullhuman/postcss-purgecss';
@@ -41,7 +50,7 @@ export default defineConfig(({ mode }) => {
         // the baseline is understood.
         // Floors, not targets: they live in .ci/thresholds.json so the ratchet
         // can raise them, and a build fails if coverage drops below.
-        thresholds: thresholds.app.coverage,
+        thresholds: coverageFloors(),
       },
     },
     plugins: [
