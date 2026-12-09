@@ -1,9 +1,12 @@
 from functools import cached_property
 from pathlib import Path
+from typing import Optional
+
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 from strawberry.fastapi import BaseContext, GraphQLRouter
 
 from cma.auth import get_payload, get_token
@@ -54,17 +57,29 @@ if ORIGIN:
 app.include_router(graphql_app, prefix="/graphql")
 
 
+class RuntimeConfig(BaseModel):
+    """The settings the browser needs, and nothing else."""
+
+    authority: str
+    client_id: str
+    client_secret: Optional[str] = None
+
+
 @app.get('/config.js', include_in_schema=False)
-def config():
-    authority = f"\"authority\": \"{Settings().authority}\""
-    client_id = f"\"client_id\": \"{Settings().client_id}\""
-    client_secret = f"\"client_secret\": \"{
-        Settings().client_secret} \""if Settings().client_secret else None
-    runtime = ", ".join(
-        [x for x in [authority, client_id, client_secret] if not x is None])
-    return Response(
-        content=f"{{{runtime}}}",
-        media_type="application/json")
+def config() -> JSONResponse:
+    """Runtime configuration for the frontend.
+
+    Built as a JSON response rather than by string concatenation: the previous
+    version would have produced invalid JSON for any value containing a quote,
+    and quietly appended a trailing space to client_secret.
+    """
+    settings = Settings()
+    return JSONResponse(
+        RuntimeConfig(
+            authority=settings.authority,
+            client_id=settings.client_id,
+            client_secret=settings.client_secret,
+        ).model_dump(exclude_none=True))
 
 
 @app.get('/{resource:path}', include_in_schema=False)
