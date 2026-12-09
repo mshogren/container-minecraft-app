@@ -25,5 +25,6 @@
     "low": 60,
     "break": null
   },
-  "logLevel": "warn"
+  "logLevel": "warn",
+  "disableTypeChecking": true
 }
