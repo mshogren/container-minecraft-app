@@ -4,9 +4,15 @@
 ADR-0028 (see `docs/decisions/template.md`). This branch adds this document only: no app, api, CI
 or dependency changes.
 
-Everything below is from reading this repository at `master`, the tools' published documentation,
-their source, and the npm registry metadata fetched on 2026-12-09. **Nothing was installed or
-run**: no `npm install`, no codegen, no ESLint — the line of thought is in §6.
+The first version of this note was read-only: this repository at `master`, the tools' published
+documentation, their source, and npm registry metadata fetched on 2026-12-09. **It has since been
+executed** (§6), so corrections where reading turned out to be wrong are marked **Measured**.
+
+**Measured, 2026-12-09 18:43 UTC:** a throwaway worktree of this branch (`ffd5452a`);
+`uv sync --locked --no-dev` + `strawberry export-schema` → a 221-line `api/schema.graphql` in 5.5 s;
+`npm ci` in 25.7 s; then graphql-eslint 5.0.0 and codegen for real, on a host limited to 2 CPUs.
+Two corrections matter: **the §2.4 config crashes ESLint as written**, and **§3.4's path A does not
+compile** — the client preset is the route that works (aliasing still only costs four type errors).
 
 ---
 
@@ -19,11 +25,13 @@ run**: no `npm install`, no codegen, no ESLint — the line of thought is in §6
 - `@graphql-eslint/eslint-plugin@5.0.0` lints the **operations**: unknown field on the type you
   selected, unknown or missing arguments, wrong value literals, undefined and unused variables,
   deprecated fields. It does not touch the interfaces. Worth having; ~4 h; its recommended preset
-  fights four of this repo's operation names out of the box (§2).
-- `@graphql-codegen/cli@8.0.0` with `typescript` + `typescript-operations` derives the types from
-  the SDL and is the only one of the two that fixes the drift. It can land **without touching a
-  single `gql` literal** by aliasing the existing interface names to generated ones; that is the
-  cheapest useful step (~8 h) (§3.4).
+  fights four of this repo's operation names out of the box (§2). **Measured:** all eight operations
+  are valid, so there is nothing to fix — the work is the SDL artefact, the config and CI.
+- `@graphql-codegen/cli@8.0.0` derives the types from the SDL and is the only one of the two that
+  fixes the drift — but **`typescript` + `typescript-operations` (path A) does not compile**: it
+  emits every enum twice (§3.4, **measured**). The route that works is **`client-preset`** with
+  `enumType: 'const'`, aliasing the existing interface names to generated ones: no `gql` literal
+  changes, four `tsc` errors in two files to fix, ~6–10 h (§3.5).
 - The full `client-preset` migration (one typed `graphql()` tag, no `useQuery<T>` generics) is
   ~18–22 h, touches 7 files plus the wrapper hooks, and buys ergonomics more than safety. Decide it
   separately, later (§3.5).
@@ -105,8 +113,11 @@ their CI. Nothing else in the changelog between 4.4.x and 5.0.0 mentions ESLint 
 
 Note the repo already carries two `graphql` majors: `app/node_modules/graphql` 17.1.0 (the app's
 direct dependency) and a hoisted `node_modules/graphql` 16.15.0 that exists because
-`graphql-schema-linter@3.0.1` peers on `^15 || ^16`. Put the plugin in `app/package.json` so it
-resolves the app's 17, and do not touch the root linter.
+`graphql-schema-linter@3.0.1` peers on `^15 || ^16`. **Measured:** putting the plugin in
+`app/package.json` does *not* make it resolve the app's 17 — npm hoists it beside `@graphql-eslint`
+at the root, and every tool installed in the probe resolved 16.15.0. No conflict appeared (the
+plugin validates against whichever `graphql` it loaded, and an SDL file is version-agnostic), so
+this is harmless; the earlier sentence was wrong.
 
 ### 2.2 How it finds `gql` in `.tsx` — and why it needs no TypeScript parser
 
@@ -157,6 +168,11 @@ way, the TypeScript, React, a11y and import-x rules in it can run over the Graph
 processor emits (React and import-x rules expect ESTree shapes; some throw on GraphQL nodes).
 Scope the existing object first — it is a one-line change, and it is the fiddly part of the
 integration.
+
+**Measured:** it is not required. With the existing object left unscoped, `npm run lint` stayed
+clean and a planted bogus field was still caught; the virtual `document.graphql` block does inherit
+all 643 rules, including 39 `@typescript-eslint/*` and the React ones (`eslint --print-config` shows
+it), and nothing threw. Treat the scoping as preventive, not as a prerequisite.
 
 ```js
 // app/eslint.config.js — additions only, existing contents unchanged
@@ -219,8 +235,11 @@ and next to it, one new file — the schema pointer (route 1 above):
 // app/graphql.config.js
 export default {
   schema: '../api/schema.graphql',
-  // no `documents`: there are no fragments in this app, so per-file plucking is
-  // enough and avoids loading every operation for every file
+  // required: the fragment rules (no-unused-fragments, no-fragment-cycles,
+  // known-fragment-names) and cross-file unique-operation-name need a documents
+  // glob. Without it ESLint aborts: "Rule no-unused-fragments requires
+  // graphql-config 'documents' field to be set and loaded."
+  documents: 'src/**/*.{ts,tsx}',
 };
 ```
 
@@ -278,13 +297,14 @@ them or override the rule (`forbiddenPrefixes: []`); do not take the preset as-i
   a drift check (§4a) the app can lint clean against a schema the api no longer serves.
 - **The interfaces are still unchecked.** Nothing in this rule set looks at `ServerData`.
   Cross-checking hand-written types against the schema is not what graphql-eslint does.
-- **The `files` scoping.** Skipping the one-line change to the existing config object produces
-  bizarre findings (TypeScript rules on GraphQL nodes) or crashes; this is the most common way the
-  integration goes wrong, and it is invisible until someone runs `npm run lint`.
+- **The `files` scoping.** Reported elsewhere as producing bizarre findings (TypeScript rules on
+  GraphQL nodes) or crashes; **measured here as unnecessary** — unscoped, the lint was clean and a
+  planted error was caught (§2.4). Keep it as insurance, not as a required step.
 - **Two linters, two caches.** `npm run lint -w app` and `vite-plugin-checker` both run ESLint, so
   every dev save pays for a pluck + schema load twice. `graphql-config` is loaded once per process
-  (module-level memo in the processor), so the schema parse is not repeated, but this is still
-  ~2× the ESLint time on `src/`.
+  (module-level memo in the processor), so the schema parse is not repeated; **measured cost:
+  `eslint src/` 5.2 s → 6.1 s (+15%)**, not 2×. Generated files need `ignores: ['src/gql/**']`
+  or it is ~9 s.
 - **Dependency weight.** It pulls `graphql-config`, `@babel/parser`, `@babel/traverse`,
   `@graphql-tools/*` into the app's dev dependencies. Not huge, not nothing.
 - **It will not tell you that your *selection* is wrong.** Asking for fewer fields than a component
@@ -323,6 +343,7 @@ Three shapes, in increasing order of change:
 1. **`typescript` + `typescript-operations`** — schema types plus a type per operation
    (`GetServersQuery`, `GetServersQueryVariables`, `StartServerMutation`, …). No runtime change at
    all: you keep `gql` literals and `useQuery<T>` generics, and simply import the generated types.
+   **Measured: this pair does not compile** (every enum is emitted twice) — see §3.4.
 2. **+ `typed-document-node`** — also emits `GetServersDocument: TypedDocumentNode<GetServersQuery,
    GetServersQueryVariables>`. urql 5 accepts these: `DocumentInput<Result, Variables> = string |
    DocumentNode | TypedDocumentNode<Result, Variables>` and
@@ -372,8 +393,7 @@ than `unknown` (or `any`, if anyone ever sets `defaultScalarType: 'any'`).
 `ServerStatus { Available, Unavailable }`. The `typescript` plugin's default output is a native
 `enum` whose keys go through `namingConvention.enumValues`, default `change-case-all#pascalCase`
 (documented on `base-visitor.ts`, and `naming.ts` imports `pascalCase` as the default converter) —
-i.e. `Curseforge = 'CURSEFORGE'`, matching today's file. **Verify with one run** rather than
-trusting this paragraph. Three variants worth knowing:
+i.e. `Curseforge = 'CURSEFORGE'`, matching today's file. **Measured:** `Curseforge` / `Available` — this paragraph is right. Three variants worth knowing:
 
 - default (native `enum`) or `namingConvention: { enumValues: 'keep' }` if you would rather see
   `CURSEFORGE = 'CURSEFORGE'`;
@@ -385,7 +405,18 @@ trusting this paragraph. Three variants worth knowing:
 - `enumsAsTypes: true` — a pure union type. **It breaks `getEnumKeyByEnumValue`** (`ServerStatus`
   would no longer exist at runtime). Do not use it here without rewriting that helper.
 
-### 3.4 Migration, path A — types only (the one I would do first)
+### 3.4 Migration, path A — types only (**measured: does not compile**)
+
+> **Measured, 2026-12-09.** Run as written, this config fails. `typescript@7.0.1` +
+> `typescript-operations@7.0.4` — with or without `typed-document-node`, and in every enum mode
+> (default, `enumsAsTypes`, `enumsAsConst`) — emit each enum **twice**, because the operations
+> plugin re-emits the `EnumTypeDefinition` without honouring `onlyOperationTypes`:
+> `TS2567 Enum declarations can only merge with namespace or other enum declarations` /
+> `TS2451 Cannot redeclare block-scoped variable 'StatusEnum'`. Separate output files for schema
+> types and operations, or pinning older plugin versions, would work around it. **The client preset
+> (§3.5) does not hit the bug because it never runs the `typescript` plugin — use it instead.**
+> Everything else in this section (aliasing, what the compiler then says) was measured *with the
+> preset's* types and holds.
 
 Nothing about the app's runtime changes: same `gql` literals, same urql calls, same wrappers. The
 hand-written interfaces become one-line aliases of generated types, so all seven files keep
@@ -430,6 +461,18 @@ That is where the compiler starts telling the truth, and it will complain: `host
 complaint is a real bug or a real decision — expect a handful of small edits in `Servers.tsx`,
 `ServerDetails.tsx`, `ServerAddCurse.tsx` and `utils.tsx`.
 
+**Measured (preset types aliased to these names): exactly four errors, in two files.**
+`ServerAddCurse.tsx:168` — `string | null` into `<img src>`, fixed with `?? undefined`;
+`ServerDetails.tsx:122`, `:125` and `Servers.tsx:63` — `string` into `formatDate(date: Date)`, fixed
+by taking `string`. After those two fixes: `tsc` clean, `vite build` green (18.5 s), 54/54 tests
+pass, lint clean. Confirmed drift: `created`/`started` `Date`→`string`; `hostPort` `number|null`
+(survives on the existing guard); `thumbnailUrl` `string|null`; `ServerData.volume` simply
+disappears (nothing reads it, so nothing complains — drift fixed *silently*); `status`/`type` keys
+match. `ServerSuccess`/`ServerError` have no generated counterpart: mutation results become
+`{ error: string } | { server: { id: string } }` with no `__typename`, so the union cannot be
+narrowed and `GraphQLComponents.tsx` keeps its `as` cast. Today's `exactOptionalPropertyTypes` is off;
+turning it on fails a pre-existing cast in `GraphQLComponents.tsx`, not generated code.
+
 What breaks as you go further and delete the interfaces:
 
 - **The `useQuery<T>` generic is the load-bearing lie.** `useQuery<ServerListData>({ query:
@@ -450,7 +493,10 @@ What breaks as you go further and delete the interfaces:
   `npm run build --workspace app` with `--ignore-scripts` only on `npm ci`) — but see §4 for why the
   Docker build cannot read `../api/schema.graphql` today.
 
-Effort: ~8 h including the CI drift check, the nullability fixes and one round of review.
+Effort: ~8 h including the CI drift check, the nullability fixes and one round of review —
+**measured: the alias migration itself is four errors and two fixes, so the hours are the schema
+artefact, Docker, `paths-filter`, renovate grouping and review. Via this path (path A) it cannot be
+done at all; via the preset it is 6–10 h.**
 
 ### 3.5 Migration, path B — typed documents via the client preset
 
@@ -485,7 +531,15 @@ literals and the wrapper signatures change; and the payoff over path A is ergono
 (no annotation to keep in sync), not new safety — path A already makes `tsc` check the same things
 as soon as the aliases point at generated types.
 
-Effort: path A plus ~10–14 h, so ~18–22 h end to end.
+**Measured:** `client-preset` with `enumType: 'const'` works as described: 1.79 s, 4 files /
+279 lines, literal-text-keyed `Documents` map, `gql()` overloads, `Exact<T>`, `index.ts`; enum keys
+`Curseforge`/`Available`; `gqlTagName: 'gql'` compiles against the existing literals. The alias
+migration above (§3.4) then takes four fixes, not a rewrite. What was *not* done is the call-site
+part: the `gql` import swap and the `UseQueryArgs` wrapper rework.
+
+Effort: the alias part plus ~10–14 h of call-site and wrapper work, so ~18–22 h end to end — but the
+measured part says the *first* half is far cheaper than estimated, and the second half is the part
+nobody can shortcut.
 
 ---
 
@@ -577,11 +631,12 @@ says so quietly) and ESLint 10 support, which is a peer range plus one fix rathe
 Unlocks: queries are checked against the schema on every lint/build, in editors, offline; the first
 `@deprecated` in the api becomes a build error instead of a surprise. **Not** the interfaces.
 
-**Option 2 — Derive the types (codegen, path A). ~8 h.**
-Changes: `app/codegen.ts`; `typescript`/`typescript-operations`/`typed-document-node` in
-`app/package.json`; one generated file in `app/src/gql/` (committed) or generated in `prebuild`;
-aliases in `ServerQueries.tsx`; the nullability and `DateTime` fixes they force; a CI step that
-regenerates and diffs the generated file.
+**Option 2 — Derive the types (codegen, via the client preset). ~6–10 h.**
+Changes: `app/codegen.ts` with `preset: 'client'` + `enumType: 'const'` (not
+`typescript` + `typescript-operations`, which does not compile — §3.4); `@graphql-codegen/cli` +
+`client-preset` in `app/package.json`; generated files in `app/src/gql/` (committed) or generated in
+`prebuild`; aliases in `ServerQueries.tsx`; the four `tsc` fixes they force; `ignores:
+['src/gql/**']`; a CI step that regenerates and diffs the generated file.
 Risk: **low-medium**. The compiler will surface two real defects at once and quietly correct two
 more, which is the point and also the interruption. The open questions are enum key naming and
 whether the wrapper hooks can be tightened without a bigger refactor.
@@ -613,32 +668,39 @@ hooks, and option 4 should wait until the api has another consumer.
 
 ---
 
-## 6. Where I am unsure
+## 6. What was unsure, and what running it settled
 
-- **Nothing here was executed.** No install, no codegen run, no ESLint: the host this was written
-  on is shared, and an earlier install-based attempt saturated it. Every
-  claim about *output shape* (enum keys, `Exact<>` helper, `enumsAsConst` versus `enumType`) comes
-  from the tools' source and docs; each is worth five minutes of `npm run codegen` + `tsc` before
-  committing to a plan, on a quiet machine.
-- **graphql-eslint 5.0.0 on ESLint 10 in this repo** specifically, and inside `vite-plugin-checker`
-  (which loads ESLint in-process/worker — I did not check which, or whether it pins its own
-  version). This is the highest-uncertainty interaction in the whole document.
-- **`vite-plugin-checker`'s `lintCommand`** is `eslint "./src/**/*.{ts,tsx}"`; the processor and the
-  virtual `.graphql` blocks have to work through that entry point, not just through `npm run lint`.
-  Untested.
-- **The exact `namingConvention.enumValues` result** for `CURSEFORGE` (`Curseforge` versus
-  `CURSEFORGE`) — high confidence from `naming.ts` + the change-case default, not observed.
-- **Whether `useQuery<GetServersQuery>(document)` stays valid** once the document is a
-  `TypedDocumentNode` — it should (the generic only pins `Data`), but the interaction with the
-  wrappers' `args` spread is exactly the thing to compile, not to reason about.
-- **`enumType: 'const'` on the client preset** — the option is documented on the preset page and the
-  `const` output variant exists in `convert-schema-enum-to-declaration-block-string.ts`
-  (`outputType: 'const'`), but I did not confirm the preset passes it through in 7.0.1.
-- **Whether `graphql-schema-linter` accepts a file argument** as sketched in §4 (`schema.graphql`)
-  instead of stdin — very likely, not checked.
-- **Duplicate names across files.** `unique-operation-name` is per-file when no `documents` glob is
-  configured, so two modules with the same operation name would still pass. Harmless today; worth
-  knowing if the app is split further.
+The first version of this section said nothing here was executed. It was executed on 2026-12-09: a
+throwaway worktree of this branch, `uv sync` + `strawberry export-schema`, `npm ci`, then
+graphql-eslint and codegen for real, on a 2-CPU-limited host. What that settled:
+
+- **Output shape** — confirmed for `client-preset` (§3.5). Not confirmable for path A, because it
+  does not compile (§3.4).
+- **Enum key naming** — `Curseforge` / `Available`, as `naming.ts` predicted. `enumsAsTypes` does
+  break `getEnumKeyByEnumValue` (TS2693, then `symbol` not assignable to `ReactNode` at both call
+  sites); `enumType: 'const'` keeps it alive.
+- **graphql-eslint 5.0.0 on ESLint 10.16.0 in this repo** — works: clean run, 0 findings, planted
+  errors (`bogusField`, unknown argument, `page: "0"`, `#serverId` into `ID!`, unused variable,
+  duplicate operation name across files, `@deprecated`) all caught and mapped back to the `.tsx`
+  line. The config in §2.4 as first written crashed; `documents` fixes it.
+- **`vite-plugin-checker`** — works: a planted bogus field fails `npm run build`. This was the
+  highest-uncertainty item in the note.
+- **`enumType: 'const'` through client-preset 7.0.1** — confirmed.
+- **`unique-operation-name` across files** — only with the `documents` glob, which is what made the
+  crash; with it, a name duplicated across two `.tsx` files is caught.
+
+Still untested:
+
+- **The CI drift step.** Only the local diff (`strawberry export-schema main` against a committed
+  file) was run, and it passes; the `test-api` wiring and the `paths-filter` line were not.
+- **The Docker build.** Not built. The two edits named below are still reasoned, not verified.
+- **`parserOptions.graphQLConfig` without a physical `graphql.config.js`** — not tried; the file
+  exists and works.
+- **`graphql-schema-linter` taking a file argument** instead of stdin — not checked.
+- **`useQuery<GetServersQuery>(document)`** — not exercised; it belongs to the call-site rework of
+  path B, which was not done.
+- **`no-unused-fragments`** false-positives on a fragment referenced only through `${…}`
+  interpolation. Harmless today (no fragments); a decision if fragments are added.
 
 **Flags — things bigger than they look:**
 
@@ -649,7 +711,9 @@ hooks, and option 4 should wait until the api has another consumer.
 - `paths-filter` will quietly skip the app's checks for schema-only changes unless the filter list
   is edited.
 - Two `graphql` majors already exist in the tree (17.1.0 in the app, 16.15.0 hoisted for
-  `graphql-schema-linter`). New tooling must resolve the app's 17, so put it in `app/package.json`.
+  `graphql-schema-linter`). **Measured:** putting new tooling in `app/package.json` does not make it
+  resolve 17 — it hoists and resolves 16.15.0. Harmless in practice, but do not rely on the app's
+  major for tool behaviour.
 - Renovate automerging minor/patch `npm` bumps will merge generated-file churn unattended unless
   the codegen packages get their own `packageRule`.
 
@@ -677,7 +741,6 @@ curl -s https://registry.npmjs.org/@graphql-eslint/eslint-plugin/latest | jq '{v
 curl -s https://registry.npmjs.org/@graphql-codegen/cli/latest | jq '{version, engines, peerDependencies}'
 ```
 
-If you want a 30-minute experiment before deciding anything: add the SDL artefact and the drift
-step only (option 1, minus graphql-eslint), then run `strawberry export-schema` locally, then try
-`npm run codegen -w app` with path A's config on a scratch branch and look at what `tsc` says. That
-sequence answers more than this document can.
+The experiment this paragraph used to ask for has been run (§6). What is left to try is the part
+that costs real work rather than 30 minutes: the CI drift step, the Docker stage, and the call-site
+rework of the client preset.
