@@ -19,8 +19,9 @@ export default defineConfig(({ mode }) => {
       // and that reporter appends a "Vitest Test Report" block to the job
       // summary — once per test run. Under Stryker that is once per mutant, so
       // the summary became hundreds of near-identical blocks. Naming reporters
-      // explicitly replaces the defaults, including that one.
-      reporters: ['dot'],
+      // explicitly replaces the defaults, including that one; only do it in CI
+      // so a local `npm test` keeps the normal reporter.
+      ...(process.env.GITHUB_ACTIONS ? { reporters: ['dot'] } : {}),
       coverage: {
         provider: 'v8',
         // The include list is the denominator: without it, files no test
