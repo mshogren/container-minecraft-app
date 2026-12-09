@@ -15,6 +15,11 @@ export default defineConfig(({ mode }) => {
       globals: true,
       environment: 'jsdom',
       setupFiles: ['./src/setup.ts'],
+      // The suite creates a fresh jsdom per test file — the runner's own advice
+      // in the log. Sharing one across files cuts that setup, which under Stryker
+      // is repeated for every batch of mutants.
+      pool: 'threads',
+      isolate: false,
       // Vitest adds its github-actions reporter whenever GITHUB_ACTIONS is set,
       // and that reporter appends a "Vitest Test Report" block to the job
       // summary — once per test run. Under Stryker that is once per mutant, so
