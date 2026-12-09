@@ -49,8 +49,9 @@ Chosen option: **coverage and mutation testing together, for both layers**.
   rather than uncovered, and the percentage describes only what was already
   tested.
 * **App mutation:** StrykerJS with its vitest runner.
-* **API mutation:** mutmut. API coverage follows with the same shape (pytest
-  coverage reported, not enforced); it is not in place yet.
+* **API coverage:** `pytest-cov`, reported the same way — a table in the job
+  summary, no threshold.
+* **API mutation:** mutmut.
 
 Both are **report-only at first**: they publish a number and never fail a build.
 A threshold is added only once the baseline is understood and agreed, and it is

@@ -92,9 +92,38 @@ jobs:
         working-directory: ./api
         run: uv run strawberry export-schema main | npx graphql-schema-linter -s -e relay-page-info-spec
 
-      - name: test with pytest
+      - name: test with pytest and coverage
         working-directory: ./api
-        run: uv run pytest
+        # Report only: no threshold fails the build.
+        run: uv run pytest --cov=cma --cov-report=term --cov-report=json:coverage.json
+
+      - name: coverage summary
+        if: always()
+        working-directory: ./api
+        run: uv run python report.py coverage >> "$GITHUB_STEP_SUMMARY"
+
+      - name: mutation testing
+        working-directory: ./api
+        # Report only: mutmut exits successfully whatever the score, so a weak
+        # area is information rather than a failed build.
+        run: |
+          uv run mutmut run
+          uv run mutmut export-cicd-stats
+
+      - name: mutation summary
+        if: always()
+        working-directory: ./api
+        run: uv run python report.py mutation >> "$GITHUB_STEP_SUMMARY"
+
+      - name: keep the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-reports
+          path: |
+            api/mutants/
+            api/coverage.json
+          if-no-files-found: ignore
 
 
   test-app:
@@ -192,6 +221,9 @@ jobs:
         env:
           CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
         with:
+          # Both runs publish a job summary; without distinct titles they read as
+          # one run split in two.
+          summary-title: Cypress — Docker
           working-directory: ./app
           install: false
           start: docker run -p 8000:80 -e CURSEFORGE_API_KEY -v /var/run/docker.sock:/var/run/docker.sock containerminecraftapp:test
@@ -235,6 +267,7 @@ jobs:
           # exposes as config.
           KUBERNETES_NAMESPACE: minecraft
         with:
+          summary-title: Cypress — Kubernetes
           working-directory: ./app
           install: false
           browser: chrome
