@@ -1,0 +1,50 @@
+# Codecov configuration for container-minecraft-app.
+#
+# The intent (Bazeia, 2026-12-10): instead of a coverage ratchet whose thresholds live in the
+# repository and have to be raised by hand, fail the build when a change makes coverage worse.
+#
+#   project status: compare the PR against its base commit; a negative change fails.
+#   patch status:   coverage of the lines the PR itself changed; sub-threshold new code fails.
+#
+# api and app are separate uploads with flags, because their test jobs are path-filtered: a PR that
+# only touches app/ never runs the api tests. carryforward keeps the last known value for the flag
+# that did not run, so the project status compares like with like instead of reporting the missing
+# half as 0%.
+
+coverage:
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 0%
+        base: auto
+      api:
+        target: auto
+        threshold: 0%
+        flags:
+          - api
+      app:
+        target: auto
+        threshold: 0%
+        flags:
+          - app
+    patch:
+      default:
+        # New lines must be mostly covered; lower this once the first runs show
+        # what the real patch coverage looks like.
+        target: 80%
+        threshold: 0%
+
+flag_management:
+  default_rules:
+    carryforward: true
+
+comment:
+  layout: "diff, flags, files"
+  behavior: default
+  require_changes: false
+
+ignore:
+  - "app/src/main.tsx"
+  - "**/*.test.tsx"
+  - "**/*_test.py"

@@ -29,7 +29,9 @@ export default defineConfig(({ mode }) => {
         // that was already tested.
         include: ['src/**/*.{ts,tsx}'],
         exclude: ['src/**/*.test.tsx', 'src/main.tsx', 'src/vite-env.d.ts'],
-        reporter: ['text-summary', 'html', 'json-summary'],
+        // lcov is what Codecov reads; json-summary and html stay for the job
+        // summary and for humans.
+        reporter: ['text-summary', 'html', 'json-summary', 'lcov'],
         // Report only, like mutation testing: no threshold fails a build until
         // the baseline is understood.
         thresholds: {},
