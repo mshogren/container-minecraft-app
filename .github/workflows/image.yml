@@ -94,8 +94,8 @@ jobs:
 
       - name: test with pytest and coverage
         working-directory: ./api
-        # Report only: no threshold fails the build.
-        run: uv run pytest --cov=cma --cov-report=term --cov-report=json:coverage.json
+        # The XML is what Codecov reads; the JSON feeds the job summary.
+        run: uv run pytest --cov=cma --cov-report=term --cov-report=json:coverage.json --cov-report=xml:coverage.xml
 
       - name: coverage summary
         if: always()
@@ -114,6 +114,16 @@ jobs:
         if: always()
         working-directory: ./api
         run: uv run python report.py mutation >> "$GITHUB_STEP_SUMMARY"
+
+      - name: upload api coverage to Codecov
+        # Public repository: no token needed. If Codecov ever asks for one, add
+        # CODECOV_TOKEN as a repository secret and pass it here.
+        if: always()
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: api/coverage.xml
+          flags: api
+          fail_ci_if_error: false
 
       - name: keep the reports
         if: always()
@@ -154,6 +164,14 @@ jobs:
       - name: coverage summary
         if: always()
         run: npm run report:coverage -w app >> "$GITHUB_STEP_SUMMARY"
+
+      - name: upload app coverage to Codecov
+        if: always()
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: app/coverage/lcov.info
+          flags: app
+          fail_ci_if_error: false
 
       - name: keep the coverage report
         if: always()
