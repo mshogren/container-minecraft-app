@@ -116,11 +116,13 @@ jobs:
         run: uv run python report.py mutation >> "$GITHUB_STEP_SUMMARY"
 
       - name: upload api coverage to Codecov
-        # Public repository: no token needed. If Codecov ever asks for one, add
-        # CODECOV_TOKEN as a repository secret and pass it here.
+        # Codecov refuses tokenless uploads on a protected branch: "Token
+        # required because branch is protected". CODECOV_TOKEN is a repository
+        # secret copied from Codecov's repository settings.
         if: always()
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
+          token: ${{ secrets.CODECOV_TOKEN }}
           files: api/coverage.xml
           flags: api
           fail_ci_if_error: false
@@ -169,6 +171,7 @@ jobs:
         if: always()
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
+          token: ${{ secrets.CODECOV_TOKEN }}
           files: app/coverage/lcov.info
           flags: app
           fail_ci_if_error: false
