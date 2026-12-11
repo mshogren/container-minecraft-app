@@ -38,9 +38,10 @@ def parse_container_environment(environment: List[str]) -> EnvironmentModel:
     return EnvironmentModel(**env_dict)  # type: ignore
 
 
-def get_server_by_id(container_id) -> Container:
+def get_server_by_id(container_id, client=None) -> Container:
+    client = client or get_client()
     try:
-        container: Container = get_client().containers.get(container_id)  # type: ignore
+        container: Container = client.containers.get(container_id)  # type: ignore
     except NotFound as ex:
         raise ServerNotFoundError(f"no server named {container_id}") from ex
     if not is_container_relevant(container, Settings().default_image):

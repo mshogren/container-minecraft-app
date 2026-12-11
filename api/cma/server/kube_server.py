@@ -68,8 +68,10 @@ def parse_deployment(deployment) -> ServerSchemaType:
 
 class KubernetesServer(AbstractServer):
     def get_server(self, container_id: strawberry.ID) -> ServerSchemaType:
+        # Not `client`: that name is the kubernetes module imported at the top.
+        api_client = self.client or get_client()
         try:
-            response = get_client().read_namespaced_deployment(
+            response = api_client.read_namespaced_deployment(
                 name=container_id, namespace=NAMESPACE)
         except ApiException as ex:
             if ex.status == 404:

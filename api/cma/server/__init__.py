@@ -75,8 +75,13 @@ def get_image_tag_for_version(version: str) -> str:
 
 
 class AbstractServer(ABC):
-    def __init__(self, user: Optional[Mapping[str, str]]):
+    def __init__(self, user: Optional[Mapping[str, str]],
+                 client=None):
         self.user = None if user is None else UserModel(**user)
+        # The backend client is a parameter so a test can pass a stand-in and read
+        # what it does, instead of patching this module's globals behind the code's
+        # back. None means "ask the environment", which is what production does.
+        self.client = client
 
     @abstractmethod
     def get_server(self, container_id: strawberry.ID) -> ServerSchemaType:

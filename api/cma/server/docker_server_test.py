@@ -3,8 +3,15 @@ from types import SimpleNamespace
 import pytest
 from docker.errors import APIError, NotFound
 
-from . import ServerNotFoundError, docker_server
-from .docker_server import is_container_relevant
+from . import ServerNotFoundError
+from .docker_server import get_server_by_id, is_container_relevant
+
+
+def raising(error):
+    """A stand-in for a client method that raises, so the test reads as data."""
+    def call(*_args, **_kwargs):
+        raise error
+    return call
 
 
 class TestIsContainerRelevant:
@@ -43,25 +50,17 @@ class TestIsContainerRelevant:
 
 class TestGetServerById:
     @staticmethod
-    def test_a_missing_container_raises_server_not_found(monkeypatch):
-        def missing(*_args, **_kwargs):
-            raise NotFound("no such container")
-
-        monkeypatch.setattr(
-            docker_server, "get_client",
-            lambda: SimpleNamespace(containers=SimpleNamespace(get=missing)))
+    def test_a_missing_container_raises_server_not_found():
+        client = SimpleNamespace(
+            containers=SimpleNamespace(get=raising(NotFound("no such container"))))
 
         with pytest.raises(ServerNotFoundError):
-            docker_server.get_server_by_id("gone")
+            get_server_by_id("gone", client=client)
 
     @staticmethod
-    def test_other_docker_errors_still_propagate(monkeypatch):
-        def forbidden(*_args, **_kwargs):
-            raise APIError("daemon said no")
-
-        monkeypatch.setattr(
-            docker_server, "get_client",
-            lambda: SimpleNamespace(containers=SimpleNamespace(get=forbidden)))
+    def test_other_docker_errors_still_propagate():
+        client = SimpleNamespace(
+            containers=SimpleNamespace(get=raising(APIError("daemon said no"))))
 
         with pytest.raises(APIError):
-            docker_server.get_server_by_id("any")
+            get_server_by_id("any", client=client)
