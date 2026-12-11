@@ -18,32 +18,21 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 
-const BASE_REF = process.env.BASE_REF ?? 'origin/main';
-const BREAK = Number(process.env.MUTATION_BREAK ?? 60);
-const REPORT_ONLY = Boolean(process.env.MUTATION_REPORT_ONLY);
-const MAX_FILES = Number(process.env.MUTATION_MAX_FILES ?? 25);
 const REPORT = 'reports/mutation.json';
 
 const MUTABLE = /^app\/src\/.*\.(ts|tsx)$/;
 const EXCLUDED = /(\.test\.(ts|tsx)$)|(^app\/src\/main\.tsx$)|(^app\/src\/vite-env\.d\.ts$)/;
 
-function changedFiles() {
-  const base = execFileSync('git', ['merge-base', 'HEAD', BASE_REF], { encoding: 'utf8' }).trim();
-  const out = execFileSync('git', ['diff', '--name-only', '--diff-filter=ACMR', base, 'HEAD'], { encoding: 'utf8' });
-  return out
-    .split('\n')
+/** Changed paths from `git diff --name-only`, reduced to the files Stryker mutates. */
+export function mutableFiles(changedPaths) {
+  return changedPaths
     .map((line) => line.trim())
     .filter((file) => file && MUTABLE.test(file) && !EXCLUDED.test(file))
     .map((file) => file.replace(/^app\//, ''));
 }
 
-function runStryker(files) {
-  execFileSync('npx', ['stryker', 'run', `--mutate=${files.join(',')}`], { stdio: 'inherit' });
-}
-
-function summarise() {
-  if (!existsSync(REPORT)) return null;
-  const report = JSON.parse(readFileSync(REPORT, 'utf8'));
+/** Killed and timeout counts from Stryker's JSON report. */
+export function summarise(report) {
   const counts = {};
   let total = 0;
   for (const entry of Object.values(report.files ?? {})) {
@@ -56,26 +45,8 @@ function summarise() {
   return { counts, total, detected, score: total ? (100 * detected) / total : null };
 }
 
-function main() {
-  const files = changedFiles();
-  if (!files.length) {
-    console.log('## Mutation testing (changed files)\n\nNo mutable app files changed; nothing to mutate.');
-    return 0;
-  }
-  if (files.length > MAX_FILES) {
-    console.error(`${files.length} files changed, more than the cap of ${MAX_FILES}`);
-    console.log(`## Mutation testing (changed files)\n\n${files.length} files changed, more than the cap of ${MAX_FILES}.`);
-    console.log('Raise MUTATION_MAX_FILES if this is expected; a change this wide is better reviewed than gated.');
-    return 0;
-  }
-  console.error(`Mutating ${files.length} changed file(s): ${files.join(', ')}`);
-  runStryker(files);
-  const result = summarise();
-  if (!result) {
-    console.log('## Mutation testing (changed files)\n\nNo mutation report was produced.');
-    return 1;
-  }
-  const { counts, total, detected, score } = result;
+/** The Markdown block for the job summary. */
+export function renderSummary({ files, counts, total, score, threshold }) {
   const lines = [
     '## Mutation testing (changed files)',
     '',
@@ -89,12 +60,55 @@ function main() {
     if (counts[status]) lines.push(`| ${status} | ${counts[status]} |`);
   }
   lines.push(`| **Score** | **${score.toFixed(2)}%** (killed + timeout of ${total}) |`);
-  if (score < BREAK) {
-    lines.push('', `Below the threshold of ${BREAK}%. Survivors in the changed code are tests not written yet.`);
+  if (score < threshold) {
+    lines.push('', `Below the threshold of ${threshold}%. Survivors in the changed code are tests not written yet.`);
   }
-  console.log(lines.join('\n'));
-  if (REPORT_ONLY) return 0;
-  return score < BREAK ? 1 : 0;
+  return lines.join('\n');
 }
 
-process.exit(main());
+function changedFiles(baseRef, exec) {
+  const base = exec('git', ['merge-base', 'HEAD', baseRef], { encoding: 'utf8' }).trim();
+  const out = exec('git', ['diff', '--name-only', '--diff-filter=ACMR', base, 'HEAD'], { encoding: 'utf8' });
+  return mutableFiles(out.split('\n'));
+}
+
+/** The whole run, with its inputs injectable so the decision logic can be tested. */
+export function main({
+  exec = execFileSync,
+  exists = existsSync,
+  read = readFileSync,
+  env = process.env,
+  out = console.log,
+  err = console.error,
+} = {}) {
+  const baseRef = env.BASE_REF ?? 'origin/main';
+  const threshold = Number(env.MUTATION_BREAK ?? 60);
+  const reportOnly = Boolean(env.MUTATION_REPORT_ONLY);
+  const maxFiles = Number(env.MUTATION_MAX_FILES ?? 25);
+
+  const files = changedFiles(baseRef, exec);
+  if (!files.length) {
+    out('## Mutation testing (changed files)\n\nNo mutable app files changed; nothing to mutate.');
+    return 0;
+  }
+  if (files.length > maxFiles) {
+    err(`${files.length} files changed, more than the cap of ${maxFiles}`);
+    out(`## Mutation testing (changed files)\n\n${files.length} files changed, more than the cap of ${maxFiles}.`);
+    out('Raise MUTATION_MAX_FILES if this is expected; a change this wide is better reviewed than gated.');
+    return 0;
+  }
+
+  err(`Mutating ${files.length} changed file(s): ${files.join(', ')}`);
+  exec('npx', ['stryker', 'run', `--mutate=${files.join(',')}`], { stdio: 'inherit' });
+  if (!exists(REPORT)) {
+    out('## Mutation testing (changed files)\n\nNo mutation report was produced.');
+    return 1;
+  }
+
+  const result = summarise(JSON.parse(read(REPORT, 'utf8')));
+  out(renderSummary({ files, ...result, threshold }));
+  if (reportOnly) return 0;
+  return result.score < threshold ? 1 : 0;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) process.exitCode = main();
