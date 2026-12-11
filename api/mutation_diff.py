@@ -43,10 +43,9 @@ def changed_modules(base_ref: str) -> set[str]:
     files = shell("git", "diff", "--name-only", "--diff-filter=ACMR", base, "HEAD").splitlines()
     modules = set()
     for name in (line.strip() for line in files):
-        if not name.startswith("api/") or not name.endswith(".py"):
-            continue
-        # mutmut copies the sources into api/mutants/; those are generated, never sources.
-        if name.startswith("api/mutants/"):
+        # Only what mutmut mutates: [tool.mutmut] source_paths = ["cma"]. CI scripts and
+        # the generated api/mutants/ copy are not mutated, so they are not in scope.
+        if not name.startswith("api/cma/") or not name.endswith(".py"):
             continue
         if name.endswith("_test.py"):
             continue
@@ -108,17 +107,23 @@ def main() -> int:
     max_files = int(os.environ.get("MUTATION_MAX_FILES", "25"))
 
     if not RESULTS.exists():
-        print("## Mutation testing (changed modules, api)\n\nNo mutmut results; did `mutmut run` succeed?")
+        print("## Mutation testing (changed modules, api)")
+        print()
+        print("No mutmut results; did `mutmut run` succeed?")
         return 1
 
     modules = changed_modules(base_ref)
     if not modules:
-        print("## Mutation testing (changed modules, api)\n\nNo mutable api files changed.")
+        print("## Mutation testing (changed modules, api)")
+        print()
+        print("No mutable api files changed.")
         return 0
     if len(modules) > max_files:
-        print(f"## Mutation testing (changed modules, api)\n\n{len(modules)} modules changed, "
-              f"more than the cap of {max_files}.")
-        print("Raise MUTATION_MAX_FILES if this is expected; a change this wide is better reviewed than gated.")
+        print("## Mutation testing (changed modules, api)")
+        print()
+        print(f"{len(modules)} modules changed, more than the cap of {max_files}.")
+        print("Raise MUTATION_MAX_FILES if this is expected; a change this wide")
+        print("is better reviewed than gated.")
         return 0
 
     body, score = render(modules, results())
