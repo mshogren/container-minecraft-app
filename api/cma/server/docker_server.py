@@ -3,10 +3,11 @@ from typing import List, Optional
 
 import docker
 import strawberry
-from docker.errors import APIError
+from docker.errors import APIError, NotFound
 from docker.models.containers import Container
 from . import (OWNER_NAME_LABEL_NAME, AbstractServer,
                NonMinecraftServerError, ServerModel, check_owner)
+from . import ServerNotFoundError
 from ..settings import Settings
 
 from .image import Image
@@ -37,8 +38,12 @@ def parse_container_environment(environment: List[str]) -> EnvironmentModel:
     return EnvironmentModel(**env_dict)  # type: ignore
 
 
-def get_server_by_id(container_id) -> Container:
-    container: Container = get_client().containers.get(container_id)  # type: ignore
+def get_server_by_id(container_id, client=None) -> Container:
+    client = client or get_client()
+    try:
+        container: Container = client.containers.get(container_id)  # type: ignore
+    except NotFound as ex:
+        raise ServerNotFoundError(f"no server named {container_id}") from ex
     if not is_container_relevant(container, Settings().default_image):
         raise NonMinecraftServerError(
             "The container is not a Minecraft server")

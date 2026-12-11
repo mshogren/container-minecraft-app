@@ -24,6 +24,15 @@ class NonMinecraftServerError(Exception):
     pass
 
 
+class ServerNotFoundError(Exception):
+    """No server with that name exists.
+
+    A separate error from NonMinecraftServerError because the two mean different
+    things to a caller: one is a typo or a deleted server, the other is a
+    container that exists but is not ours.
+    """
+
+
 class ServerModel(BaseModel):
     name: str
     image: str = Settings().default_image
@@ -66,8 +75,13 @@ def get_image_tag_for_version(version: str) -> str:
 
 
 class AbstractServer(ABC):
-    def __init__(self, user: Optional[Mapping[str, str]]):
+    def __init__(self, user: Optional[Mapping[str, str]],
+                 client=None):
         self.user = None if user is None else UserModel(**user)
+        # The backend client is a parameter so a test can pass a stand-in and read
+        # what it does, instead of patching this module's globals behind the code's
+        # back. None means "ask the environment", which is what production does.
+        self.client = client
 
     @abstractmethod
     def get_server(self, container_id: strawberry.ID) -> ServerSchemaType:

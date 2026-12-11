@@ -1,6 +1,17 @@
 from types import SimpleNamespace
 
-from .kube_server import parse_deployment
+import pytest
+from kubernetes.client import ApiException
+
+from . import ServerNotFoundError
+from .kube_server import KubernetesServer, parse_deployment
+
+
+def raising(error):
+    """A stand-in for a client method that raises, so the test reads as data."""
+    def call(*_args, **_kwargs):
+        raise error
+    return call
 
 
 def deployment(labels, environment=None):
@@ -30,3 +41,23 @@ class TestParseDeployment:
             deployment({"container-minecraft-app.owner.name": "Michael"}))
 
         assert server.owner == "Michael"
+
+
+class TestGetServerNotFound:
+    @staticmethod
+    def test_missing_deployment_raises_server_not_found():
+        client = SimpleNamespace(
+            read_namespaced_deployment=raising(
+                ApiException(status=404, reason="Not Found")))
+
+        with pytest.raises(ServerNotFoundError):
+            KubernetesServer(user=None, client=client).get_server("gone")
+
+    @staticmethod
+    def test_other_api_errors_still_propagate():
+        client = SimpleNamespace(
+            read_namespaced_deployment=raising(
+                ApiException(status=403, reason="Forbidden")))
+
+        with pytest.raises(ApiException):
+            KubernetesServer(user=None, client=client).get_server("denied")

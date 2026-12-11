@@ -1,3 +1,6 @@
+# The two server backends share their import block and their shape on purpose;
+# the difference between them is the API they call, not their structure.
+# pylint: disable=duplicate-code
 from functools import cache
 from typing import List, Optional
 
@@ -6,6 +9,7 @@ from kubernetes import client, config
 from kubernetes.client import ApiException
 from . import (OWNER_NAME_LABEL_NAME, AbstractServer,
                NonMinecraftServerError, ServerModel, check_owner)
+from . import ServerNotFoundError
 from ..settings import Settings
 
 from .image import Image
@@ -64,8 +68,16 @@ def parse_deployment(deployment) -> ServerSchemaType:
 
 class KubernetesServer(AbstractServer):
     def get_server(self, container_id: strawberry.ID) -> ServerSchemaType:
-        response = get_client().read_namespaced_deployment(
-            name=container_id, namespace=NAMESPACE)
+        # Not `client`: that name is the kubernetes module imported at the top.
+        api_client = self.client or get_client()
+        try:
+            response = api_client.read_namespaced_deployment(
+                name=container_id, namespace=NAMESPACE)
+        except ApiException as ex:
+            if ex.status == 404:
+                raise ServerNotFoundError(
+                    f"no server named {container_id}") from ex
+            raise
         if not is_container_relevant(response, Settings().default_image):
             raise NonMinecraftServerError(
                 "The container is not a Minecraft server")
