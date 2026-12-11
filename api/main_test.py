@@ -1,9 +1,57 @@
+import json
 from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
+from pytest import MonkeyPatch
 
 import main
+
+# The settings /config.js reads. A test clears them so it sees only what it sets,
+# and does so inside a MonkeyPatch context so the change is undone on exit.
+SETTINGS = ("AUTHORITY", "CLIENT_ID", "CLIENT_SECRET", "ALLOWED_ORIGIN")
+
+
+def without_settings(env: MonkeyPatch) -> MonkeyPatch:
+    for name in SETTINGS:
+        env.delenv(name, raising=False)
+    return env
+
+
+class TestConfig:
+    @staticmethod
+    def test_returns_the_settings_as_json():
+        with MonkeyPatch.context() as env:
+            without_settings(env).setenv("AUTHORITY", "https://login.example/")
+            env.setenv("CLIENT_ID", "client-123")
+
+            body = json.loads(main.config().body)
+
+            assert body == {
+                "authority": "https://login.example/",
+                "client_id": "client-123",
+            }
+
+    @staticmethod
+    def test_includes_the_secret_when_set():
+        with MonkeyPatch.context() as env:
+            without_settings(env).setenv("AUTHORITY", "https://login.example/")
+            env.setenv("CLIENT_ID", "client-123")
+            env.setenv("CLIENT_SECRET", "s3cret")
+
+            body = json.loads(main.config().body)
+
+            assert body["client_secret"] == "s3cret"
+
+    @staticmethod
+    def test_a_value_containing_a_quote_is_still_valid_json():
+        with MonkeyPatch.context() as env:
+            without_settings(env).setenv("AUTHORITY", 'https://example/with"quote')
+            env.setenv("CLIENT_ID", "client-123")
+
+            body = json.loads(main.config().body)
+
+            assert body["authority"] == 'https://example/with"quote'
 
 
 class TestStatic:
