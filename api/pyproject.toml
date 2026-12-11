@@ -37,3 +37,10 @@ pytest_add_cli_args_test_selection = ["cma"]
 # a test can only be "killed" by that test failing on itself. Without this the
 # first run had 1359 mutants, most of them in test files.
 do_not_mutate = ["cma/**/*_test.py"]
+
+[tool.coverage.run]
+# Measure the whole api rather than only the cma package: main.py, report.py and
+# the CI scripts are real code that codecov/patch must be able to see. Test files
+# are omitted because a test is 100% covered by itself and only inflates the number.
+source = ["."]
+omit = ["*_test.py", "mutants/*"]
