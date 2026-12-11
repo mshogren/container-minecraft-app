@@ -2,7 +2,8 @@
  * @type {import('semantic-release').GlobalConfig}
  */
 export default {
-  branches: ['master'],
+  // Both names while the default branch is renamed; drop 'master' afterwards.
+  branches: ['master', 'main'],
   plugins: [
     '@semantic-release/commit-analyzer',
     {

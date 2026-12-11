@@ -2,7 +2,8 @@ name: image CI/CD
 
 on:
   push:
-    branches: [ master ]
+    # Both names while the default branch is renamed; drop master afterwards.
+    branches: [ master, main ]
     paths:
       - '.github/workflows/image.yml'
       - 'Dockerfile'
@@ -12,7 +13,7 @@ on:
       - 'api/**'
       - 'app/**'
   pull_request:
-    branches: [ master ]
+    branches: [ master, main ]
     paths:
       - '.github/workflows/image.yml'
       - 'Dockerfile'
@@ -168,10 +169,12 @@ jobs:
         with:
           path: app/reports/stryker-incremental.json
           # Keyed by branch so a pull request reuses its own previous results;
-          # the restore-keys prefix lets a new branch start from master's.
+          # the restore-keys prefixes let a new branch start from the default
+          # branch's, whichever name it has during the rename to main.
           key: stryker-incremental-${{ github.ref_name }}-${{ github.sha }}
           restore-keys: |
             stryker-incremental-${{ github.ref_name }}-
+            stryker-incremental-main-
             stryker-incremental-master-
 
       - name: mutation testing
