@@ -7,6 +7,8 @@ class TestCatalog:
     @staticmethod
     def test_reads_the_default_locale():
         assert CATALOG.name == "en.json"
+        assert CATALOG.parent.name == "locale"
+        assert CATALOG.exists()
         assert catalog()
 
     @staticmethod

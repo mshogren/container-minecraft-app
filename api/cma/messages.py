@@ -11,7 +11,10 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-CATALOG = Path(__file__).parents[1] / "messages" / "en.json"
+# Inside the package on purpose: mutmut copies cma/ to a mutants directory and runs
+# the tests there, so a catalog beside the package (api/messages/) would not exist
+# in that copy and every mutant would fail to collect.
+CATALOG = Path(__file__).parent / "locale" / "en.json"
 
 
 @lru_cache
