@@ -1,17 +1,16 @@
 import strawberry
-from ..settings import SchemaLabels as labels
 
 
-@strawberry.type(name=labels.IMAGE_TYPE_NAME,
-                 description=labels.IMAGE_TYPE_DESCRIPTION)
+@strawberry.type(name="Image",
+                 description="The container image used by a Minecraft server")
 class Image:
     # pylint: disable=too-few-public-methods
     name: str = strawberry.field(
-        name=labels.IMAGE_NAME_FIELD_NAME,
-        description=labels.IMAGE_NAME_FIELD_DESCRIPTION)
+        name="name",
+        description="The name of the container image")
     tag: str = strawberry.field(
-        name=labels.IMAGE_TAG_FIELD_NAME,
-        description=labels.IMAGE_TAG_FIELD_DESCRIPTION)
+        name="tag",
+        description="The tag of the container image")
 
     def __init__(self, image: str):
         parts = image.split(":")

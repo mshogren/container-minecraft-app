@@ -1,38 +1,38 @@
 from typing import List, Optional
 
 import strawberry
-from ..settings import SchemaLabels as labels
 
 
 @strawberry.type(
-    name=labels.MODPACK_TYPE_NAME,
-    description=labels.MODPACK_TYPE_DESCRIPTION)
+    name="Modpack",
+    description="A modpack to be installed in a Minecraft server")
 class ModpackSchemaType:
     # pylint: disable=too-few-public-methods
     categories: List[str] = strawberry.field(
-        name=labels.MODPACK_CATEGORIES_FIELD_NAME,
-        description=labels.MODPACK_CATEGORIES_FIELD_DESCRIPTION)
+        name="categories",
+        description="A collection of categories that this modpack is tagged with")
     default_file_id: str = strawberry.field(
-        name=labels.MODPACK_DEFAULT_FILE_ID_FIELD_NAME,
-        description=labels.MODPACK_DEFAULT_FILE_ID_FIELD_DESCRIPTION)
+        name="defaultFileId",
+        description="The id of the default file for this modpack to be installed by a Minecraft "
+                    "client user")
     download_count: int = strawberry.field(
-        name=labels.MODPACK_DOWNLOADCOUNT_FIELD_NAME,
-        description=labels.MODPACK_DOWNLOADCOUNT_FIELD_DESCRIPTION)
+        name="downloadCount",
+        description="The number of times this modpack has been downloaded")
     id: strawberry.ID = strawberry.field(
-        name=labels.MODPACK_ID_FIELD_NAME,
-        description=labels.MODPACK_ID_FIELD_DESCRIPTION)
+        name="id",
+        description="The modpack id")
     name: str = strawberry.field(
-        name=labels.MODPACK_NAME_FIELD_NAME,
-        description=labels.MODPACK_NAME_FIELD_DESCRIPTION)
+        name="name",
+        description="The name of the modpack")
     summary: str = strawberry.field(
-        name=labels.MODPACK_SUMMARY_FIELD_NAME,
-        description=labels.MODPACK_SUMMARY_FIELD_DESCRIPTION)
+        name="summary",
+        description="A summary description of the modpack")
     thumbnail_url: Optional[str] = strawberry.field(
-        name=labels.MODPACK_THUMBNAILURL_FIELD_NAME,
-        description=labels.MODPACK_THUMBNAILURL_FIELD_DESCRIPTION)
+        name="thumbnailUrl",
+        description="The URL of an image thumbnail representing the modpack")
     version: Optional[str] = strawberry.field(
-        name=labels.MODPACK_VERSION_FIELD_NAME,
-        description=labels.MODPACK_VERSION_FIELD_DESCRIPTION)
+        name="version",
+        description="The Minecraft game version this modpack is intended to be used with")
     website_url: str = strawberry.field(
-        name=labels.MODPACK_WEBSITEURL_FIELD_NAME,
-        description=labels.MODPACK_WEBSITEURL_FIELD_DESCRIPTION)
+        name="websiteUrl",
+        description="The URL containing the full information about this modpack")
