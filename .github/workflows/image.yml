@@ -95,7 +95,10 @@ jobs:
       - name: test with pytest and coverage
         working-directory: ./api
         # The XML is what Codecov reads; the JSON feeds the job summary.
-        run: uv run pytest --cov=cma --cov-report=term --cov-report=json:coverage.json --cov-report=xml:coverage.xml
+        # --cov with no value uses [tool.coverage.run] source, which is the whole
+        # api: a narrower root hid main.py, report.py and the CI scripts from the
+        # coverage gate, so a change touching only those reported "not affected".
+        run: uv run pytest --cov --cov-report=term --cov-report=json:coverage.json --cov-report=xml:coverage.xml
 
       - name: coverage summary
         if: always()
