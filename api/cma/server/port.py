@@ -1,7 +1,8 @@
 from typing import Optional
 
 import strawberry
-from ..settings import SchemaLabels as labels
+
+from ..messages import describe
 
 
 def parse_host_ports(host_ports) -> Optional[int]:
@@ -13,17 +14,13 @@ def parse_host_ports(host_ports) -> Optional[int]:
     return None
 
 
-@ strawberry.type(
-    name=labels.PORT_TYPE_NAME,
-    description=labels.PORT_TYPE_DESCRIPTION)
+@ strawberry.type(description=describe("schema.Port.description"))
 class Port:
     # pylint: disable=too-few-public-methods
     host_port: Optional[int] = strawberry.field(
-        name=labels.PORT_HOSTPORT_FIELD_NAME,
-        description=labels.PORT_HOSTPORT_FIELD_DESCRIPTION)
+        description=describe("schema.Port.hostPort.description"))
     port: str = strawberry.field(
-        name=labels.PORT_PORT_FIELD_NAME,
-        description=labels.PORT_PORT_FIELD_DESCRIPTION)
+        description=describe("schema.Port.port.description"))
 
     def __init__(self, port: str, host_ports):
         self.port = port

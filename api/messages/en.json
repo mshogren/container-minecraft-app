@@ -1,0 +1,5 @@
+{
+  "schema.Port.description": "A port published by a Minecraft server container",
+  "schema.Port.port.description": "The port exposed by a Minecraft server container",
+  "schema.Port.hostPort.description": "The port on the host an exposed port is mapped to"
+}
