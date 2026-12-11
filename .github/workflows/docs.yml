@@ -2,15 +2,14 @@ name: docs CI/CD
 
 on:
   push:
-    # Both names while the default branch is renamed; drop master afterwards.
-    branches: [ master, main ]
+    branches: [ main ]
     paths:
       - '.github/workflows/docs.yml'
       - 'docs/**'
       - 'package.json'
       - 'package-lock.json'
   pull_request:
-    branches: [ master, main ]
+    branches: [ main ]
     paths:
       - '.github/workflows/docs.yml'
       - 'docs/**'
