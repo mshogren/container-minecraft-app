@@ -148,6 +148,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The mutation delta compares against the merge base, which needs history.
+          fetch-depth: 0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -199,10 +202,25 @@ jobs:
             stryker-incremental-main-
 
       - name: mutation testing
-        # Report only: Stryker exits successfully whatever the score, so a weak
-        # area is information rather than a failed build. Incremental reuses the
-        # results above, so only changed mutants are tested again.
+        # On main, where there is no base to compare with. A pull request runs the
+        # scoped delta below instead, so the full run is not paid for twice.
+        # Report only: Stryker exits successfully whatever the score.
+        if: github.event_name != 'pull_request'
         run: npm run mutation -w app -- --incremental
+
+      - name: mutation delta on the changed files
+        # Scoped mutants are a property of the change: they did not exist before
+        # it, so their kill rate needs no baseline and no leeway for population
+        # drift. Threshold is a repository variable so it can be raised without
+        # a commit.
+        if: github.event_name == 'pull_request'
+        working-directory: ./app
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+          MUTATION_BREAK: ${{ vars.MUTATION_BREAK || 60 }}
+        run: |
+          set -o pipefail
+          node scripts/mutation-diff.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: mutation summary
         if: always()
