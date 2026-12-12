@@ -72,4 +72,18 @@ export default defineConfig([
       },
     },
   },
+  {
+    // The build scripts run in node, not the browser: same rules, different globals.
+    files: ['scripts/**/*.{mjs,js,ts}'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      // Node runs these files directly with type stripping, which needs the real
+      // extension in the import; the default rule expects it to be omitted.
+      'import-x/extensions': ['error', 'ignorePackages', { ts: 'always' }],
+    },
+  },
 ]);

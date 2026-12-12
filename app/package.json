@@ -5,14 +5,14 @@
   "scripts": {
     "dev": "vite",
     "test": "vitest",
-    "lint": "eslint src/",
+    "lint": "eslint src/ scripts/",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "mutation": "stryker run",
     "mutation:incremental": "stryker run --incremental",
     "test:coverage": "vitest run --coverage --reporter=dot",
-    "report:coverage": "node scripts/report.mjs coverage",
-    "report:mutation": "node scripts/report.mjs mutation"
+    "report:coverage": "node scripts/report.ts coverage",
+    "report:mutation": "node scripts/report.ts mutation"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "7.3.1",

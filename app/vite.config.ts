@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => {
         // The include list is the denominator: without it, files no test
         // imports are simply absent and the percentage describes only the code
         // that was already tested.
-        include: ['src/**/*.{ts,tsx}'],
+        include: ['src/**/*.{ts,tsx}', 'scripts/**/*.ts'],
         exclude: ['src/**/*.test.tsx', 'src/main.tsx', 'src/vite-env.d.ts'],
         // lcov is what Codecov reads; json-summary and html stay for the job
         // summary and for humans.
