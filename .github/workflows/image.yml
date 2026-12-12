@@ -236,7 +236,7 @@ jobs:
           MUTATION_BREAK: ${{ vars.MUTATION_BREAK || 60 }}
         run: |
           set -o pipefail
-          node scripts/mutation-diff.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/mutation-diff.ts | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: mutation summary
         if: always()

@@ -3,7 +3,7 @@ import {
   mutableFiles,
   renderSummary,
   summarise,
-} from '../scripts/mutation-diff.mjs';
+} from './mutation-diff.ts';
 
 describe('mutableFiles', () => {
   it('keeps changed source files and drops the app prefix', () => {
