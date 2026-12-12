@@ -1,6 +1,7 @@
 import pytest
 
-from mutation_diff import KILLED, changed_modules, mutant_module, render
+from mutation_diff import (KILLED, changed_modules, main, mutant_module,
+                           render)
 
 
 class TestMutantModule:
@@ -70,3 +71,82 @@ class TestChangedModules:
         # a script must not open the gate.
         modules = changed_modules("origin/main")
         assert all(module.startswith("cma.") for module in modules if module != "mutation_diff")
+
+
+class TestMain:
+    @staticmethod
+    def _runner(diff: str, results_text: str = ""):
+        def run(*args):
+            if args[1] == "merge-base":
+                return "base-sha"
+            if args[1] == "diff":
+                return diff
+            return results_text
+        return run
+
+    @staticmethod
+    def test_missing_results_fail_with_a_note(tmp_path):
+        code = main(environ={}, run=TestMain._runner(""), results_dir=tmp_path / "absent")
+
+        assert code == 1
+
+    @staticmethod
+    def test_no_changed_modules_pass(tmp_path):
+        results_dir = tmp_path / "mutants"
+        results_dir.mkdir()
+
+        code = main(environ={}, run=TestMain._runner(""), results_dir=results_dir)
+
+        assert code == 0
+
+    @staticmethod
+    def test_more_modules_than_the_cap_pass(tmp_path):
+        results_dir = tmp_path / "mutants"
+        results_dir.mkdir()
+        diff = "\n".join(f"api/cma/mod{i}.py" for i in range(30))
+
+        code = main(environ={}, run=TestMain._runner(diff), results_dir=results_dir)
+
+        assert code == 0
+
+    @staticmethod
+    def test_a_score_below_the_threshold_fails(tmp_path):
+        results_dir = tmp_path / "mutants"
+        results_dir.mkdir()
+        rows = "\n".join(f"cma.port.x_a__mutmut_{i}: survived" for i in range(3))
+
+        code = main(
+            environ={"MUTATION_BREAK": "90"},
+            run=TestMain._runner("api/cma/port.py", rows),
+            results_dir=results_dir,
+        )
+
+        assert code == 1
+
+    @staticmethod
+    def test_report_only_passes_even_below_the_threshold(tmp_path):
+        results_dir = tmp_path / "mutants"
+        results_dir.mkdir()
+        rows = "cma.port.x_a__mutmut_1: survived"
+
+        code = main(
+            environ={"MUTATION_BREAK": "90", "MUTATION_REPORT_ONLY": "1"},
+            run=TestMain._runner("api/cma/port.py", rows),
+            results_dir=results_dir,
+        )
+
+        assert code == 0
+
+    @staticmethod
+    def test_a_perfect_score_passes(tmp_path):
+        results_dir = tmp_path / "mutants"
+        results_dir.mkdir()
+        rows = "cma.port.x_a__mutmut_1: killed"
+
+        code = main(
+            environ={"MUTATION_BREAK": "90"},
+            run=TestMain._runner("api/cma/port.py", rows),
+            results_dir=results_dir,
+        )
+
+        assert code == 0

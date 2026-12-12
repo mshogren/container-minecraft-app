@@ -23,6 +23,7 @@ whether a line is reached at all is coverage's question, not mutation's.
 from __future__ import annotations
 
 import os
+from collections.abc import Callable, Mapping
 import subprocess
 import sys
 from pathlib import Path
@@ -38,9 +39,14 @@ def shell(*args: str) -> str:
     return subprocess.run(args, capture_output=True, text=True, check=True).stdout
 
 
-def changed_modules(base_ref: str) -> set[str]:
-    base = shell("git", "merge-base", "HEAD", base_ref).strip()
-    files = shell("git", "diff", "--name-only", "--diff-filter=ACMR", base, "HEAD").splitlines()
+# A command runner, narrowed to what this script needs: same shape as shell(), so a
+# test can hand over a stand-in instead of running git and mutmut.
+Runner = Callable[..., str]
+
+
+def changed_modules(base_ref: str, run: Runner = shell) -> set[str]:
+    base = run("git", "merge-base", "HEAD", base_ref).strip()
+    files = run("git", "diff", "--name-only", "--diff-filter=ACMR", base, "HEAD").splitlines()
     modules = set()
     for name in (line.strip() for line in files):
         # Only what mutmut mutates: [tool.mutmut] source_paths = ["cma"]. CI scripts and
@@ -60,8 +66,8 @@ def mutant_module(name: str) -> str:
     return head.rsplit(".", 1)[0]
 
 
-def results() -> list[tuple[str, str]]:
-    out = shell("uv", "run", "mutmut", "results", "--all", "true")
+def results(run: Runner = shell) -> list[tuple[str, str]]:
+    out = run("uv", "run", "mutmut", "results", "--all", "true")
     rows = []
     for line in out.splitlines():
         line = line.strip()
@@ -100,19 +106,25 @@ def render(modules: set[str], rows: list[tuple[str, str]]) -> tuple[str, int | N
     return "\n".join(lines), score
 
 
-def main() -> int:
-    base_ref = os.environ.get("BASE_REF", "origin/main")
-    threshold = float(os.environ.get("MUTATION_BREAK", "60"))
-    report_only = bool(os.environ.get("MUTATION_REPORT_ONLY"))
-    max_files = int(os.environ.get("MUTATION_MAX_FILES", "25"))
+def main(
+    environ: Mapping[str, str] | None = None,
+    run: Runner = shell,
+    results_dir: Path = RESULTS,
+) -> int:
+    """The whole run. Its inputs are arguments so the decisions can be tested."""
+    environ = os.environ if environ is None else environ
+    base_ref = environ.get("BASE_REF", "origin/main")
+    threshold = float(environ.get("MUTATION_BREAK", "60"))
+    report_only = bool(environ.get("MUTATION_REPORT_ONLY"))
+    max_files = int(environ.get("MUTATION_MAX_FILES", "25"))
 
-    if not RESULTS.exists():
+    if not results_dir.exists():
         print("## Mutation testing (changed modules, api)")
         print()
         print("No mutmut results; did `mutmut run` succeed?")
         return 1
 
-    modules = changed_modules(base_ref)
+    modules = changed_modules(base_ref, run)
     if not modules:
         print("## Mutation testing (changed modules, api)")
         print()
@@ -126,7 +138,7 @@ def main() -> int:
         print("is better reviewed than gated.")
         return 0
 
-    body, score = render(modules, results())
+    body, score = render(modules, results(run))
     print(body)
     if score is None or report_only:
         return 0
