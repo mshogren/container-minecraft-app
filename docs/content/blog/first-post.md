@@ -10,6 +10,6 @@ My kids subscribe to and watch a lot of videos by various gamers on Youtube, and
 <!--more-->
 Seeing this in action gave me the idea for [Container Minecraft App](https://container-minecraft-app.pages.dev).  I quickly created a [Github repository](https://github.com/mshogren/container-minecraft-app), and sketched out a first attempt at a component diagram.
 
-![First component diagram](https://www.plantuml.com/plantuml/proxy?cache=no&src=https://raw.githubusercontent.com/mshogren/container-minecraft-app/master/docs/diagrams/firstidea.puml)
+![First component diagram](https://www.plantuml.com/plantuml/proxy?cache=no&src=https://raw.githubusercontent.com/mshogren/container-minecraft-app/main/docs/diagrams/firstidea.puml)
 
 Development of this idea is only just beginning.  I am doing this in my spare time so the source code and blog may not be updated all that frequently.  I don't expect that using the app will save me any time personally, so I hardly expect to have a lot of people using it.  The real reason for doing this is to have a hands-on project to help me update my software developer skills.  I will be picking technologies and tools that I want to learn more about, like [Svelte](https://svelte.dev/) or [Vue](https://vuejs.org/) for the frontend, and [Python](https://www.python.org/) or [Go](https://go.dev/) to implement [GraphQL](https://graphql.org/) APIs. I also hope to learn more about different containerization technologies.
