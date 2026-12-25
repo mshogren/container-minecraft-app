@@ -3,7 +3,13 @@ import { gql, useMutation, useQuery, UseQueryArgs } from 'urql';
 export enum ServerType {
   Curseforge = 'CURSEFORGE',
   Fabric = 'FABRIC',
+  Folia = 'FOLIA',
   Forge = 'FORGE',
+  NeoForge = 'NEOFORGE',
+  Paper = 'PAPER',
+  Purpur = 'PURPUR',
+  Quilt = 'QUILT',
+  Spigot = 'SPIGOT',
   Vanilla = 'VANILLA',
 }
 
