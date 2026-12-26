@@ -320,7 +320,7 @@ requires-dist = [
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "pydantic-settings", specifier = "==2.16.4" },
     { name = "python-jose", extras = ["cryptography"], specifier = "==3.5.0" },
-    { name = "strawberry-graphql", extras = ["cli", "fastapi"], specifier = "==0.347.0" },
+    { name = "strawberry-graphql", extras = ["cli", "fastapi"], specifier = "==0.350.0" },
     { name = "uvicorn", extras = ["standard"], specifier = "==0.58.0" },
 ]
 
@@ -1233,7 +1233,7 @@ wheels = [
 
 [[package]]
 name = "strawberry-graphql"
-version = "0.347.0"
+version = "0.350.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cross-web" },
@@ -1242,9 +1242,9 @@ dependencies = [
     { name = "python-dateutil" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6d/2c/23f1c2d233875b95d8dceb8481682833c24c5616ecafd47ffabb2e494cf4/strawberry_graphql-0.347.0.tar.gz", hash = "sha256:a3f2d8763c1e52bc3e30e62632a3d28e09ea10238a2ef588362b8b43276b454a", size = 293467, upload-time = "2026-12-17T23:22:09.515Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/89/54/6d2c377e44b35b9f1953bc7279008387975be74ae41d3642298e04c3778a/strawberry_graphql-0.350.0.tar.gz", hash = "sha256:8dcfb8f635a91242cb3ec7a92409cdf819748efaf11f4797500669f7501a3fb3", size = 295442, upload-time = "2026-12-24T22:55:14.186Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a5/28/4d3407ed105159b8c3a8d7dca303c562968d64a754a8e85b437f8626bc65/strawberry_graphql-0.347.0-py3-none-any.whl", hash = "sha256:d8a3088109f6f545f9674c8d6f37a55eb3bfec59a29fbb69a64fef9f91dca042", size = 408113, upload-time = "2026-12-17T23:22:08.423Z" },
+    { url = "https://files.pythonhosted.org/packages/43/b4/0e22777ecacf51a330100f2322816b2a7d25562a12b07f15beec64447cc1/strawberry_graphql-0.350.0-py3-none-any.whl", hash = "sha256:69acc71b139830d183418b9b4d43d31face412efdfc1a7fe3b96009944f8773a", size = 410353, upload-time = "2026-12-24T22:55:11.5Z" },
 ]
 
 [package.optional-dependencies]
