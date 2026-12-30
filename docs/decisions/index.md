@@ -32,6 +32,7 @@ This log lists the architectural decisions for container-minecraft-app.
 * [ADR-0025](0025-use-cypress-for-end-to-end-tests.md) - Use cypress for end-to-end tests
 * [ADR-0026](0026-use-uv-to-manage-python-package-dependencies.md) - Use uv to manage python package dependencies
 * [ADR-0027](0027-use-coverage-and-mutation-testing.md) - Use coverage and mutation testing across both layers
+* [ADR-0028](0028-use-react-oidc-context-for-client-side-auth.md) - Use react-oidc-context for client-side authentication
 
 <!-- adrlogstop -->
 
