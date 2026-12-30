@@ -1,0 +1,65 @@
+name: Story
+description: A deliverable unit of work with clear acceptance criteria
+title: "[Story] "
+labels: ["type:story"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        After creating, add the matching `priority:p*`, `size:*` and `state:triage` labels. Do not start until the issue is `state:ready` and (for mnbot) `agent:ok`.
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why is this needed, and what should change?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Concrete, testable outcomes.
+      placeholder: "- [ ] ..."
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Implementation notes and constraints
+      description: Approach, touched areas, migration or compatibility notes.
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - p0
+        - p1
+        - p2
+        - p3
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      options:
+        - xs
+        - s
+        - m
+        - l
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and blockers
+      description: Issues that must land first, questions to resolve, or external requirements.
+  - type: checkboxes
+    id: ready_checks
+    attributes:
+      label: Readiness checks
+      description: Tick as applicable before moving to state:ready.
+      options:
+        - label: Acceptance criteria are clear and testable
+        - label: Dependencies are resolved or linked
+        - label: Scope fits one PR or a small stack

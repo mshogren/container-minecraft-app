@@ -1,0 +1,50 @@
+name: Epic
+description: A large body of work spanning multiple features
+title: "[Epic] "
+labels: ["type:epic"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Planning stays in docs/pages until the idea is settled. After creating, add the matching `priority:p*` and `state:triage` labels.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What is this epic about and why does it matter?
+    validations:
+      required: true
+  - type: textarea
+    id: goals
+    attributes:
+      label: Goals and success criteria
+      description: What outcomes show this epic is complete?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and out of scope
+      description: What is included, and what is deliberately excluded?
+  - type: textarea
+    id: children
+    attributes:
+      label: Features and stories
+      description: Link child feature/story issues or outline the expected slices.
+      placeholder: "- [ ] #123 ..."
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - p0
+        - p1
+        - p2
+        - p3
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: Links and dependencies
+      description: ADRs, research notes, blockers, or related work.
