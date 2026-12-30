@@ -14,8 +14,20 @@ class TypeEnum(Enum):
         "CURSEFORGE", description="A Minecraft game running with a CurseForge Modpack")
     FABRIC = strawberry.enum_value(
         "FABRIC", description="A Minecraft game running with the Fabric loader")
+    FOLIA = strawberry.enum_value(
+        "FOLIA", description="A Minecraft game running with Folia")
     FORGE = strawberry.enum_value(
         "FORGE", description="A Minecraft game running with the Forge loader")
+    NEOFORGE = strawberry.enum_value(
+        "NEOFORGE", description="A Minecraft game running with the NeoForge loader")
+    PAPER = strawberry.enum_value(
+        "PAPER", description="A Minecraft game running with Paper")
+    PURPUR = strawberry.enum_value(
+        "PURPUR", description="A Minecraft game running with Purpur")
+    QUILT = strawberry.enum_value(
+        "QUILT", description="A Minecraft game running with the Quilt loader")
+    SPIGOT = strawberry.enum_value(
+        "SPIGOT", description="A Minecraft game running with Spigot")
     VANILLA = strawberry.enum_value(
         "VANILLA", description="A vanilla Minecraft game")
 
