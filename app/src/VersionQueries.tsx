@@ -1,10 +1,10 @@
 import { gql, useQuery, UseQueryArgs } from 'urql';
-import type { GetVersionsQuery } from './gql/graphql';
+import type { VersionsQuery } from './gql/graphql';
 
-export type VersionListData = GetVersionsQuery;
+export type VersionListData = VersionsQuery;
 
 export const GET_VERSIONS = gql`
-  query GetVersions {
+  query Versions {
     versions
   }
 `;
