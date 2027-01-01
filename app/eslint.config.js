@@ -12,6 +12,7 @@ import js from '@eslint/js';
 import graphqlPlugin from '@graphql-eslint/eslint-plugin';
 
 export default defineConfig([
+  { ignores: ['**/src/gql/**'] },
   js.configs.recommended,
   typescriptEslint.configs.recommended,
   prettier,

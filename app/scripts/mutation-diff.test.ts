@@ -26,6 +26,15 @@ describe('mutableFiles', () => {
     ).toEqual([]);
   });
 
+  it('drops generated graphql files', () => {
+    expect(
+      mutableFiles([
+        'app/src/gql/graphql.ts',
+        'app/src/gql/fragment-masking.ts',
+      ])
+    ).toEqual([]);
+  });
+
   it('ignores blank lines from git output', () => {
     expect(mutableFiles(['', '  ', 'app/src/App.tsx'])).toEqual([
       'src/App.tsx',

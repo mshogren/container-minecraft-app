@@ -22,7 +22,7 @@ const REPORT = 'reports/mutation.json';
 
 const MUTABLE = /^app\/src\/.*\.(ts|tsx)$/;
 const EXCLUDED =
-  /(\.test\.(ts|tsx)$)|(^app\/src\/main\.tsx$)|(^app\/src\/vite-env\.d\.ts$)/;
+  /(\.test\.(ts|tsx)$)|(^app\/src\/main\.tsx$)|(^app\/src\/vite-env\.d\.ts$)|(^app\/src\/gql\/)/;
 
 /** The subset of Stryker's mutation.json this script reads. */
 export interface MutationReport {

@@ -42,6 +42,15 @@
       "automerge": true
     },
     {
+      "matchManagers": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "@graphql-codegen/*"
+      ],
+      "groupName": "graphql-codegen"
+    },
+    {
       "matchDatasources": [
         "docker"
       ],
