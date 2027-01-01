@@ -1,91 +1,57 @@
 import { gql, useMutation, useQuery, UseQueryArgs } from 'urql';
+import {
+  StatusEnum as ServerStatus,
+  TypeEnum as ServerType,
+} from './gql/graphql';
+import type {
+  AddCurseforgeServerMutation,
+  AddCurseforgeServerMutationVariables,
+  AddVanillaServerMutation,
+  AddVanillaServerMutationVariables,
+  GetServerByIdQuery,
+  GetServersQuery,
+  StartServerMutation,
+  StartServerMutationVariables,
+  StopServerMutation,
+} from './gql/graphql';
 
-export enum ServerType {
-  Curseforge = 'CURSEFORGE',
-  Fabric = 'FABRIC',
-  Forge = 'FORGE',
-  Vanilla = 'VANILLA',
-}
+export { ServerStatus, ServerType };
 
-export enum ServerStatus {
-  Available = 'AVAILABLE',
-  Unavailable = 'UNAVAILABLE',
-}
+export type ImageData = ServerData['image'];
 
-export interface ImageData {
-  name: string;
-  tag: string;
-}
+export type PortData = ServerData['ports'][number];
 
-export interface PortData {
-  hostPort: number;
-  port: string;
-}
+export type VolumeData = ServerData['volumes'][number];
 
-export interface VolumeData {
-  name: string;
-  source: string;
-}
+export type ServerData = GetServersQuery['servers'][number];
 
-export interface ServerData {
-  created: Date;
-  gameVersion: string;
-  id: string;
-  image: ImageData;
-  name: string;
-  owner: string;
-  ports: PortData[];
-  started: Date;
-  status: ServerStatus;
-  type: ServerType;
-  volume: VolumeData[];
-}
+export type ServerListData = GetServersQuery;
 
-export interface ServerListData {
-  servers: ServerData[];
-}
+export type ServerInstanceData = GetServerByIdQuery;
 
-export interface ServerInstanceData {
-  server: ServerData;
-}
+export type ServerSuccess = Extract<
+  StartServerMutation['startServer'],
+  { server: { id: string } }
+>;
 
-export interface ServerSuccess {
-  server: ServerData;
-}
+export type ServerError = Extract<
+  StartServerMutation['startServer'],
+  { error: string }
+>;
 
-export interface ServerError {
-  error: string;
-}
+export type AddVanillaServer = AddVanillaServerMutation;
 
-export interface AddVanillaServer {
-  addVanillaServer: ServerSuccess | ServerError;
-}
+export type AddVanillaServerInput = AddVanillaServerMutationVariables;
 
-export interface AddVanillaServerInput {
-  name: string;
-  version: string;
-}
+export type AddCurseforgeServer = AddCurseforgeServerMutation;
 
-export interface AddCurseforgeServer {
-  addCurseforgeServer: ServerSuccess | ServerError;
-}
+export type AddCurseforgeServerInput = AddCurseforgeServerMutationVariables;
 
-export interface AddCurseforgeServerInput {
-  name: string;
-  modpackId: string;
-}
+export type ServerIdInput = StartServerMutationVariables;
 
-export interface ServerIdInput {
-  serverId: string;
-}
+export type StartServer = StartServerMutation;
 
-export interface StartServer {
-  startServer: ServerSuccess | ServerError;
-}
-
-export interface StopServer {
-  stopServer: ServerSuccess | ServerError;
-}
+export type StopServer = StopServerMutation;
 
 export const GET_SERVERS = gql`
   query GetServers {

@@ -13,7 +13,7 @@ export function getEnumKeyByEnumValue<T extends { [index: string]: string }>(
 }
 
 export function formatDate(date: Date) {
-  return new Date(Date.parse(date.toString())).toLocaleString('en-CA');
+  return date.toLocaleString('en-CA');
 }
 
 export function ServerNameInput(props: {

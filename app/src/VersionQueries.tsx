@@ -1,8 +1,7 @@
 import { gql, useQuery, UseQueryArgs } from 'urql';
+import type { GetVersionsQuery } from './gql/graphql';
 
-export interface VersionListData {
-  versions: string[];
-}
+export type VersionListData = GetVersionsQuery;
 
 export const GET_VERSIONS = gql`
   query GetVersions {

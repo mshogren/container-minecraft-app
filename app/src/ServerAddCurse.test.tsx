@@ -259,6 +259,112 @@ describe('Submitting the curseforge modpack server form', () => {
     expect((hidden as HTMLInputElement).value).toBe('Id2');
   });
 
+  it('shows an empty list when there are no modpacks', async () => {
+    const mockClient = createMockClient(() =>
+      fromValue({ data: { modpacks: [] } })
+    );
+
+    renderElement(mockClient);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Loading...')).toBeNull();
+      expect(document.querySelectorAll('.list-container option')).toHaveLength(
+        0
+      );
+    });
+  });
+
+  it('clears the selected modpack when searching', async () => {
+    const { source: stream, next: pushResponse } = makeSubject();
+    const mockClient = createMockClient(() => stream);
+
+    renderElement(mockClient);
+
+    pushResponse(testData);
+    pushResponse({ data: { modpacks: [] } });
+
+    const option = await screen.findByText(modpackName);
+    await userEvent.click(option);
+    const search = await screen.findByPlaceholderText('Search');
+    await userEvent.type(search, 'Modpack1');
+    await userEvent.click(screen.getByTitle('search'));
+    const hidden = await screen.findByTitle(/hidden/);
+    expect(hidden).toHaveProperty('value', '');
+  });
+
+  it('searches when pressing Enter in the search box', async () => {
+    const { source: stream, next: pushResponse } = makeSubject();
+    const mockClient = createMockClient(() => stream);
+
+    renderElement(mockClient);
+
+    pushResponse(testData);
+    pushResponse({ data: { modpacks: [] } });
+
+    const option = await screen.findByText(modpackName);
+    await userEvent.click(option);
+    const hidden = await screen.findByTitle(/hidden/);
+    expect(hidden).toHaveProperty('value', 'Id2');
+    const search = await screen.findByPlaceholderText('Search');
+    await userEvent.type(search, 'Modpack1{Enter}');
+    await waitFor(() => expect(hidden).toHaveProperty('value', ''));
+    expect(screen.queryByText(/Error/)).toBeNull();
+  });
+
+  it('shows the selected modpack thumbnail', async () => {
+    const { source: stream, next: pushResponse } = makeSubject();
+    const mockClient = createMockClient(() => stream);
+
+    renderElement(mockClient);
+
+    pushResponse({
+      data: {
+        modpacks: [
+          {
+            id: 'Id1',
+            name: 'Modpack1',
+            summary: 'A summary',
+            thumbnailUrl: 'https://example.com/thumb.png',
+          },
+        ],
+      },
+    });
+    pushResponse({ data: { modpacks: [] } });
+
+    const option = await screen.findByText('Modpack1');
+    await userEvent.click(option);
+
+    const image = await screen.findByRole('img');
+    expect(image.getAttribute('src')).toBe('https://example.com/thumb.png');
+  });
+
+  it('shows no image when the selected modpack has no thumbnail', async () => {
+    const { source: stream, next: pushResponse } = makeSubject();
+    const mockClient = createMockClient(() => stream);
+
+    renderElement(mockClient);
+
+    pushResponse({
+      data: {
+        modpacks: [
+          {
+            id: 'Id1',
+            name: 'Modpack1',
+            summary: 'A summary',
+            thumbnailUrl: null,
+          },
+        ],
+      },
+    });
+    pushResponse({ data: { modpacks: [] } });
+
+    const option = await screen.findByText('Modpack1');
+    await userEvent.click(option);
+
+    await screen.findByText('A summary');
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
   it('navigates to the servers page when clicking OK on the completion page', async () => {
     window.history.replaceState({}, '', '/');
 

@@ -67,6 +67,24 @@ describe('summarise', () => {
   it('reports no score when nothing was mutated', () => {
     expect(summarise({}).score).toBeNull();
   });
+
+  it('ignores files outside the changed list', () => {
+    const summary = summarise(
+      {
+        files: {
+          'src/App.tsx': { mutants: [{ status: 'Killed' }] },
+          'src/Other.tsx': {
+            mutants: [{ status: 'Survived' }, { status: 'Survived' }],
+          },
+        },
+      },
+      ['src/App.tsx']
+    );
+
+    expect(summary.total).toBe(1);
+    expect(summary.detected).toBe(1);
+    expect(summary.score).toBe(100);
+  });
 });
 
 describe('renderSummary', () => {
@@ -143,6 +161,33 @@ describe('main', () => {
     });
 
     expect(code).toBe(1);
+  });
+
+  it('scores only the changed files when the report has cached others', () => {
+    const report = JSON.stringify({
+      files: {
+        'src/App.tsx': { mutants: [{ status: 'Killed' }] },
+        'src/Other.tsx': {
+          mutants: [
+            { status: 'Survived' },
+            { status: 'Survived' },
+            { status: 'Survived' },
+          ],
+        },
+      },
+    });
+    const printed: string[] = [];
+    const code = main({
+      ...quiet,
+      out: (line: string) => printed.push(line),
+      exec: execWith('app/src/App.tsx'),
+      exists: () => true,
+      read: () => report,
+      env: {},
+    });
+
+    expect(code).toBe(0);
+    expect(printed.join('\n')).toContain('100.00%');
   });
 
   it('fails when the score is below the threshold', () => {

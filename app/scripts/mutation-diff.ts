@@ -48,10 +48,11 @@ export function mutableFiles(changedPaths: string[]): string[] {
 }
 
 /** Killed and timeout counts from Stryker's JSON report. */
-export function summarise(report: MutationReport): Summary {
+export function summarise(report: MutationReport, files?: string[]): Summary {
   const counts: Record<string, number> = {};
   let total = 0;
-  for (const entry of Object.values(report.files ?? {})) {
+  for (const [file, entry] of Object.entries(report.files ?? {})) {
+    if (files && !files.includes(file)) continue;
     for (const mutant of entry.mutants ?? []) {
       counts[mutant.status] = (counts[mutant.status] ?? 0) + 1;
       total += 1;
@@ -184,7 +185,7 @@ export function main({
     return 1;
   }
 
-  const result = summarise(JSON.parse(read(REPORT, 'utf8')));
+  const result = summarise(JSON.parse(read(REPORT, 'utf8')), files);
   if (result.score === null) {
     // A report with no mutants cannot be scored; saying so is more useful than
     // reporting 0%, which would read as a failure.

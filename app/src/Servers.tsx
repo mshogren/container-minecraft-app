@@ -60,7 +60,7 @@ function ServerList() {
                     <td>{name}</td>
                     <td>{getEnumKeyByEnumValue(ServerStatus, status)}</td>
                     {auth.settings.authority ? <td>{owner ?? ' '}</td> : null}
-                    <td>{formatDate(created)}</td>
+                    <td>{formatDate(new Date(created))}</td>
                     <td>
                       <Link to={id}>Details</Link>
                     </td>
