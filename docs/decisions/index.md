@@ -33,6 +33,7 @@ This log lists the architectural decisions for container-minecraft-app.
 * [ADR-0026](0026-use-uv-to-manage-python-package-dependencies.md) - Use uv to manage python package dependencies
 * [ADR-0027](0027-use-coverage-and-mutation-testing.md) - Use coverage and mutation testing across both layers
 * [ADR-0028](0028-use-react-oidc-context-for-client-side-auth.md) - Use react-oidc-context for client-side authentication
+* [ADR-0029](0029-use-a-checked-in-graphql-schema-and-operation-linting.md) - Use a checked-in GraphQL schema with drift check and operation linting
 
 <!-- adrlogstop -->
 

@@ -22,6 +22,7 @@
 !api
 !api/pyproject.toml
 !api/uv.lock
+!api/schema.graphql
 !api/*.py
 !api/*.yaml
 !api/src
