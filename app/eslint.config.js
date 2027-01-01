@@ -100,7 +100,6 @@ export default defineConfig([
     plugins: { '@graphql-eslint': graphqlPlugin },
     rules: {
       ...graphqlPlugin.configs['flat/operations-recommended'].rules,
-      '@graphql-eslint/naming-convention': 'off',
     },
   },
   {

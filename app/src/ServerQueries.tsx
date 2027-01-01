@@ -8,8 +8,8 @@ import type {
   AddCurseforgeServerMutationVariables,
   AddVanillaServerMutation,
   AddVanillaServerMutationVariables,
-  GetServerByIdQuery,
-  GetServersQuery,
+  ServerByIdQuery,
+  ServersQuery,
   StartServerMutation,
   StartServerMutationVariables,
   StopServerMutation,
@@ -23,11 +23,11 @@ export type PortData = ServerData['ports'][number];
 
 export type VolumeData = ServerData['volumes'][number];
 
-export type ServerData = GetServersQuery['servers'][number];
+export type ServerData = ServersQuery['servers'][number];
 
-export type ServerListData = GetServersQuery;
+export type ServerListData = ServersQuery;
 
-export type ServerInstanceData = GetServerByIdQuery;
+export type ServerInstanceData = ServerByIdQuery;
 
 export type ServerSuccess = Extract<
   StartServerMutation['startServer'],
@@ -54,7 +54,7 @@ export type StartServer = StartServerMutation;
 export type StopServer = StopServerMutation;
 
 export const GET_SERVERS = gql`
-  query GetServers {
+  query Servers {
     servers {
       created
       gameVersion
@@ -88,7 +88,7 @@ export const useGetServersQuery = (args?: UseQueryArgs) => {
 };
 
 export const GET_SERVER_BY_ID = gql`
-  query GetServerById($serverId: ID!) {
+  query ServerById($serverId: ID!) {
     server(serverId: $serverId) {
       created
       gameVersion

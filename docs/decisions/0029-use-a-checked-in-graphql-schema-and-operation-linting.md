@@ -45,8 +45,10 @@ typed `Date` while `DateTime` arrives over the wire as an ISO string.
   `api/lint-schema.sh`; CI used `main` instead, so the two could disagree.
 * Adding tooling must not change what ships and must stay small enough for this
   repository's size.
-* Existing operation names (`GetServers`, `GetServerById`, `GetModpacks`,
-  `GetVersions`) are not to be renamed for a linter preset.
+* Operation names should satisfy the shared lint preset's naming convention
+  rather than requiring a permanent override. Four `Get*` operations were
+  initially exempted from the rule and renamed in #3389 so the override could
+  be removed.
 
 ## Considered Options
 
@@ -89,20 +91,19 @@ Notes that decided (a):
   fields. It plucks `gql` templates with `@babel/parser` (the app's `urql`
   import is recognised), and works with ESLint 10 via its peer range and the
   `context.getSourceCode` fix in 4.4.1.
-* **Operations-recommended preset, with its naming rule off** — the shared
-  `flat/operations-recommended` config (32 rules) is used and
-  `@graphql-eslint/naming-convention` is turned off: its
-  `forbiddenPrefixes: ['Get']` fails four of this app's eight existing
-  operation names, and renaming them would add churn for no safety. All other
-  preset rules run (31 active), and none flags the existing operations.
+* **Operations-recommended preset, naming rule on** — the shared
+  `flat/operations-recommended` config (32 rules) is used. Its
+  `@graphql-eslint/naming-convention` forbids the `Get` prefix, which
+  initially failed four of the eight operation names; those four were renamed
+  in #3389 and the override was removed, so all 32 preset rules are active.
   `flat/operations-all` is rejected as noise (alphabetize,
   match-document-filename); `flat/schema-recommended` is used for the schema
   file itself (below).
 * **No operation linting** — cheapest, but leaves typos to runtime; rejected.
 
 The shared `flat/operations-recommended` rules are spread into the
-`**/*.graphql` config block in `app/eslint.config.js`; only
-`@graphql-eslint/naming-convention` is overridden to `off`.
+`**/*.graphql` config block in `app/eslint.config.js` with no overrides; all
+32 rules, including `@graphql-eslint/naming-convention`, are active.
 
 The schema file itself is linted with the shared `flat/schema-recommended`
 preset (20 rules) in a `api/schema.graphql` block in `app/eslint.config.js`,
@@ -174,15 +175,17 @@ Implemented in this change (Story #3380):
 * `app/eslint.config.js`: the existing config object is scoped to
   `**/*.{js,jsx,ts,tsx}`; a processor block runs `graphqlPlugin.processor` over
   `src/**/*.{ts,tsx}`; a `**/*.graphql` block (the virtual `document.graphql`
-  blocks the processor emits) spreads `graphqlPlugin.configs['flat/operations-recommended'].rules`
-  with `@graphql-eslint/naming-convention` turned off.
+  blocks the processor emits) spreads `graphqlPlugin.configs['flat/operations-recommended'].rules`;
+  the `naming-convention` override that was initially needed was removed in
+  #3389 after renaming the four `Get*` operations.
 * `app/eslint.config.js` also has an `api/schema.graphql` block that spreads
   `graphqlPlugin.configs['flat/schema-recommended'].rules`, with
   `naming-convention`, `strict-id-in-types` and `no-typename-prefix` turned
   off (and `prettier/prettier` off for that file). Root script
   `npm run lint:schema` runs ESLint from the repo root with that config, and
   the `test-app` job calls that script after `npm run lint -w app`.
-* Operation names were not changed.
+* Operation names were left unchanged at this point (`GetServers`,
+  `GetServerById`, `GetModpacks`, `GetVersions` were renamed in #3389).
 
 Implemented in Story #3382:
 
@@ -262,6 +265,28 @@ Implemented in Story #3383:
   (Bazeia decision to merge with the gate red). `npm run build -w app` and
   `npm run lint -w app` pass.
 
+Implemented in #3389:
+
+* Renamed the four non-compliant operations: `GetServers` -> `Servers`,
+  `GetServerById` -> `ServerById`, `GetModpacks` -> `Modpacks`, `GetVersions` ->
+  `Versions`. Mutation names were already compliant and unchanged, as were the
+  `useGet*` hook names. `npm run codegen -w app` regenerated `app/src/gql/**`
+  with `ServersQuery`/`ServersDocument`, `ServerByIdQuery`/`ServerByIdDocument`,
+  `ModpacksQuery`/`ModpacksDocument` and `VersionsQuery`/`VersionsDocument`;
+  the three query modules import the new type names.
+* Removed `@graphql-eslint/naming-convention: 'off'` from the operations
+  `**/*.graphql` block in `app/eslint.config.js`; the `api/schema.graphql`
+  block's override stays (tracked in #3388). All 32 `operations-recommended`
+  rules are active and `npm run lint -w app` and `npm run lint:schema` pass.
+* Planted `query GetBad { versions }` in a temporary `.tsx` file makes
+  `npm run lint -w app` exit 1 with `Query "GetBad" should not have "Get"
+  prefix` (`@graphql-eslint/naming-convention`); removed after the proof.
+* Measured: 80/80 tests pass, coverage 93.93% statements (325/346) and 94.83%
+  lines (312/329), `npm run build -w app` (21.30 s) passes, and fresh scoped
+  Stryker on the three changed query modules scored 10/20 detected (50.00%:
+  ServerQueries 8/14, ModpackQueries 0/3, VersionQueries 2/3), below the 60%
+  mutation gate (unchanged, no tests added to lift it per Bazeia).
+
 ### Measured evidence (2026-12-09, repeated on this branch)
 
 * **Schema export:** `uv sync --locked --no-dev` + `strawberry export-schema`
@@ -292,12 +317,13 @@ Implemented in Story #3383:
   line; `vite-plugin-checker` propagated a planted bogus field into a failing
   `npm run build`.
 * **Planted-error proofs on this branch** (each temporary edit reverted after):
-  * bogus field `bogusField` added to `GetVersions`: `npm run lint -w app`
-    exits 1 with `Cannot query field "bogusField" on type "Query"`
-    (`@graphql-eslint/fields-on-correct-type`), and `npm run build -w app`
-    exits 1 with the same finding via `vite-plugin-checker`.
-  * duplicate `query GetVersions` in a second `.tsx` file: lint exits 1 with
-    `Operation named "GetVersions" already defined in: ...`
+  * bogus field `bogusField` added to `Versions` (then named `GetVersions`):
+    `npm run lint -w app` exits 1 with `Cannot query field "bogusField" on
+    type "Query"` (`@graphql-eslint/fields-on-correct-type`), and
+    `npm run build -w app` exits 1 with the same finding via
+    `vite-plugin-checker`.
+  * duplicate `query Versions` (then `GetVersions`) in a second `.tsx` file:
+    lint exits 1 with `Operation named "Versions" already defined in: ...`
     (`@graphql-eslint/unique-operation-name`) on both files, and build exits 1
     with the same finding.
   * object field with no selection (`query ZzNoSelection { servers }`): lint
@@ -309,9 +335,10 @@ Implemented in Story #3383:
   * a changed Python field description without re-export: the re-export+diff
     step exits 1 and prints the one-line diff plus the
     `api/export-schema.sh` fix command; with the tree clean the diff exits 0.
-* **Shared presets on this branch:** `flat/operations-recommended` (31 active
-  rules after `naming-convention` off) has 0 findings on `npm run lint -w app`,
-  and the planted `scalar-leafs` query still fails lint. On the existing
+* **Shared presets on this branch:** `flat/operations-recommended` (all 32
+  rules active after #3389 removed the `naming-convention` override) has 0
+  findings on `npm run lint -w app`, and the planted `scalar-leafs` query still
+  fails lint. On the existing
   `api/schema.graphql`, `flat/schema-recommended` alone reports 8 errors from
   the three disabled rules (`strict-id-in-types` on `Image`, `Port`,
   `ServerError`, `ServerSuccess`, `Volume`; `no-typename-prefix` on
