@@ -1,27 +1,25 @@
 import { Routes, Route, Outlet, Link } from 'react-router-dom';
 import { useAuth } from 'react-oidc-context';
-import { AnyVariables, UseQueryArgs } from 'urql';
+import { useQuery } from 'urql';
 import { GraphQLComponent } from './GraphQLComponents';
+import { ServersDocument, StatusEnum as ServerStatus } from './gql/graphql';
+import type { ServersQuery, ServersQueryVariables } from './gql/graphql';
 import ServerAdd from './ServerAdd';
 import ServerAddCurse from './ServerAddCurse';
 import ServerAddVanilla from './ServerAddVanilla';
 import ServerDetails from './ServerDetails';
-import {
-  ServerListData,
-  ServerStatus,
-  useGetServersQuery,
-} from './ServerQueries';
 import { formatDate, getEnumKeyByEnumValue } from './utils';
 
 function ServerList() {
-  const response = useGetServersQuery({
+  const response = useQuery({
+    query: ServersDocument,
     requestPolicy: 'network-only',
-  } as UseQueryArgs);
+  });
 
   const auth = useAuth();
   const [, reexecuteQuery] = response;
 
-  const servers = (data: ServerListData) => {
+  const servers = (data: ServersQuery) => {
     return (
       <div>
         <form className="pure-form">
@@ -80,7 +78,7 @@ function ServerList() {
 
   return (
     <div className="content">
-      <GraphQLComponent<ServerListData, AnyVariables>
+      <GraphQLComponent<ServersQuery, ServersQueryVariables>
         content={{ response, successRenderer: servers }}
       />
     </div>

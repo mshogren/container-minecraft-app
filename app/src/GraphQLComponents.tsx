@@ -6,7 +6,12 @@ import {
   UseMutationState,
   UseQueryResponse,
 } from 'urql';
-import { ServerError } from './ServerQueries';
+import type { StartServerMutation } from './gql/graphql';
+
+type ServerError = Extract<
+  StartServerMutation['startServer'],
+  { error: string }
+>;
 
 interface RenderFunction<Data> {
   (data: Data): ReactElement;

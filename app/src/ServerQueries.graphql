@@ -1,0 +1,101 @@
+query Servers {
+  servers {
+    created
+    gameVersion
+    id
+    image {
+      name
+      tag
+    }
+    name
+    owner
+    ports {
+      hostPort
+      port
+    }
+    started
+    status
+    type
+    volumes {
+      name
+      source
+    }
+  }
+}
+
+query ServerById($serverId: ID!) {
+  server(serverId: $serverId) {
+    created
+    gameVersion
+    id
+    image {
+      name
+      tag
+    }
+    name
+    owner
+    ports {
+      hostPort
+      port
+    }
+    started
+    status
+    type
+    volumes {
+      name
+      source
+    }
+  }
+}
+
+mutation AddVanillaServer($name: String!, $version: String!) {
+  addVanillaServer(server: { name: $name, version: $version }) {
+    ... on ServerSuccess {
+      server {
+        id
+      }
+    }
+    ... on ServerError {
+      error
+    }
+  }
+}
+
+mutation AddCurseforgeServer($name: String!, $modpackId: String!) {
+  addCurseforgeServer(server: { modpackId: $modpackId, name: $name }) {
+    ... on ServerSuccess {
+      server {
+        id
+      }
+    }
+    ... on ServerError {
+      error
+    }
+  }
+}
+
+mutation StartServer($serverId: ID!) {
+  startServer(serverId: $serverId) {
+    ... on ServerSuccess {
+      server {
+        id
+      }
+    }
+    ... on ServerError {
+      error
+    }
+  }
+}
+
+mutation StopServer($serverId: ID!) {
+  stopServer(serverId: $serverId) {
+    ... on ServerSuccess {
+      server {
+        id
+      }
+    }
+    ... on ServerError {
+      error
+    }
+  }
+}

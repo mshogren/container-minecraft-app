@@ -142,9 +142,9 @@ Two codegen routes were measured:
   `string` instead of `Date`), after which `tsc`, `vite build` (18.5 s), 54/54
   tests and lint were clean. Committing `app/src/gql/**` keeps
   the Docker build and fresh clones working without a generation step, with CI
-  regenerating and diffing it. Full call-site typed-document migration is a
-  separate, larger option (~18–22 h versus ~6–10 h for aliases) and is not
-  decided here.
+  regenerating and diffing it. Full call-site typed-document migration was
+  deferred as a larger option (~18–22 h versus ~6–10 h for aliases) and later
+  implemented in #3384 (below).
 
 ## Decision Outcome
 
@@ -247,8 +247,9 @@ Implemented in Story #3383:
   a thumbnail; the ServerDetails/Servers test fixtures were left unchanged
   (they are passed as `unknown` mocks). Per review, the year-0001 call-site
   tests and the 10-server-type `it.each` label test were removed, and no tests
-  were added to lift the mutation score; the threshold is not lowered. No generated `gql()` tag or typed document is imported; the
-  urql `gql` literals stay.
+  were added to lift the mutation score; the threshold is not lowered. No
+  generated `gql()` tag or typed document was imported at this point; the urql
+  `gql` literals were later moved to `.graphql` sources in #3384.
 * `app/scripts/mutation-diff.ts` now filters Stryker's report `files` to the
   changed-files list before summarising, so entries restored from main's
   incremental cache in `reports/stryker-incremental.json` cannot dilute the
@@ -286,6 +287,53 @@ Implemented in #3389:
   Stryker on the three changed query modules scored 10/20 detected (50.00%:
   ServerQueries 8/14, ModpackQueries 0/3, VersionQueries 2/3), below the 60%
   mutation gate (unchanged, no tests added to lift it per Bazeia).
+
+Implemented in #3384 (option B):
+
+* The eight operation source definitions moved out of the TS `gql` literals
+  into `app/src/ServerQueries.graphql`, `ModpackQueries.graphql` and
+  `VersionQueries.graphql`; `app/codegen.ts` and `app/graphql.config.js`
+  documents now point at `src/**/*.graphql`. The operations block in
+  `app/eslint.config.js` lints those files directly, and the now-unneeded
+  `graphqlPlugin.processor` block for `src/**/*.{ts,tsx}` was removed. A
+  planted `query ZzBad { bogusField }` `.graphql` file fails
+  `npm run lint -w app` with `@graphql-eslint/fields-on-correct-type`,
+  confirming directory linting covers `.graphql` files.
+* The eight wrapper hooks and `GET_*` constants were removed, and all three
+  query modules were deleted: `ServerQueries.tsx`, `ModpackQueries.tsx` and
+  `VersionQueries.tsx`. What remained was moved to where it is used:
+  `ServerStatus`/`ServerType` are imported as `StatusEnum`/`TypeEnum` aliases
+  from `./gql/graphql` in `Servers.tsx` and `ServerDetails.tsx`, `ModpackData`
+  lives in `ServerAddCurse.tsx`, `ServerError` is derived in
+  `GraphQLComponents.tsx`, and the mutation data/variable aliases are the
+  generated `...Mutation`/`...MutationVariables` types imported directly by
+  `ServerDetails.tsx`, `ServerAddVanilla.tsx` and `ServerAddCurse.tsx`.
+  Components call urql directly with generated named documents
+  (`ServersDocument`, `ServerByIdDocument`, `ModpacksDocument`,
+  `VersionsDocument`, `AddVanillaServerDocument`,
+  `AddCurseforgeServerDocument`, `StartServerDocument`, `StopServerDocument`)
+  imported from `./gql/graphql`; nothing imports the `./gql` barrel or calls the
+  generated `gql()` function. Query call-site `as UseQueryArgs` /
+  `as AnyVariables` / `as ServerIdInput` casts were removed, missing route
+  `serverId` is handled as `serverId ?? ''`, and `GraphQLComponent` callers use
+  the concrete generated query and variables types. Result-state
+  `UseMutationState` casts and `GraphQLComponents.tsx` behaviour are unchanged
+  (its only edit is the local `ServerError` type and its type import).
+* `npm run codegen -w app` regenerated only `app/src/gql/gql.ts` (its literal
+  key is now per `.graphql` source); `graphql.ts` documents and types are
+  unchanged.
+* Bundle: baseline `index-*.js` 395.51 kB (gzip 120.92 kB, map 2015.05 kB),
+  after 402.23 kB (gzip 121.06 kB, map 2018.20 kB): +6.72 kB raw (+1.70%),
+  +0.14 kB gzip. The bundle contains the eight used operation ASTs and none of
+  the `gql.ts` literal documents map or generated `gql()` function.
+* Measured: 80/80 tests pass; coverage 93.80% statements (303/323) and 94.77%
+  lines (290/306), slightly below the previous 93.93%/94.83% because the
+  removed, fully covered wrapper lines left the denominator; `npm run lint -w app`,
+  `npm run lint:schema` and `npm run build -w app` (20.86 s) pass. Fresh scoped
+  Stryker on the five changed hand-written files scored 193/267 detected
+  (72.28%: ServerAddCurse 57/84, ServerAddVanilla 29/47, ServerDetails 35/53,
+  Servers 10/13, GraphQLComponents 62/70; the three query modules are deleted),
+  above the 60% gate.
 
 ### Measured evidence (2026-12-09, repeated on this branch)
 
@@ -391,7 +439,8 @@ Bad, because
 
 * Three lint passes touch GraphQL: `graphql-schema-linter` in `test-api`,
   graphql-eslint's `flat/schema-recommended` on `api/schema.graphql`, and
-  graphql-eslint's `flat/operations-recommended` on the app's gql literals.
+  graphql-eslint's `flat/operations-recommended` on the app's `.graphql`
+  operations.
   The schema pass turns three rules off to fit the existing api schema, and
   overlaps `graphql-schema-linter` on some style checks.
 * The build's `vite-plugin-checker` and the `npm run lint` command each load
