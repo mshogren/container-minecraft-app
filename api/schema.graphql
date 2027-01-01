@@ -1,0 +1,239 @@
+"""
+A type that encapsulates the information required by the addCurseforgeServer mutation
+"""
+input AddCurseforgeServerInput {
+  """The modpack id"""
+  modpackId: String!
+
+  """The name of the Minecraft Server to be added"""
+  name: String!
+}
+
+"""
+A type that encapsulates the information required by the addVanillaServer mutation
+"""
+input AddVanillaServerInput {
+  """The name of the Minecraft Server to be added"""
+  name: String!
+
+  """The version of the Minecraft Server to be added"""
+  version: String!
+}
+
+"""Date with time (isoformat)"""
+scalar DateTime
+
+"""The container image used by a Minecraft server"""
+type Image {
+  """The name of the container image"""
+  name: String!
+
+  """The tag of the container image"""
+  tag: String!
+}
+
+"""A modpack to be installed in a Minecraft server"""
+type Modpack {
+  """A collection of categories that this modpack is tagged with"""
+  categories: [String!]!
+
+  """
+  The id of the default file for this modpack to be installed by a Minecraft client user
+  """
+  defaultFileId: String!
+
+  """The number of times this modpack has been downloaded"""
+  downloadCount: Int!
+
+  """The modpack id"""
+  id: ID!
+
+  """The name of the modpack"""
+  name: String!
+
+  """A summary description of the modpack"""
+  summary: String!
+
+  """The URL of an image thumbnail representing the modpack"""
+  thumbnailUrl: String
+
+  """The Minecraft game version this modpack is intended to be used with"""
+  version: String
+
+  """The URL containing the full information about this modpack"""
+  websiteUrl: String!
+}
+
+"""The collection of possible mutations"""
+type Mutation {
+  """The mutation used to add a Minecraft server"""
+  addCurseforgeServer(
+    """The AddCurseforgeServerInput used to add a Minecraft server"""
+    server: AddCurseforgeServerInput!
+  ): ServerResponse!
+
+  """The mutation used to add a Minecraft server"""
+  addVanillaServer(
+    """The AddVanillaServerInput used to add a Minecraft server"""
+    server: AddVanillaServerInput!
+  ): ServerResponse!
+
+  """The mutation used to start an existing Minecraft server"""
+  startServer(
+    """The id of the Minecraft server to start"""
+    serverId: ID!
+  ): ServerResponse!
+
+  """The mutation used to stop an existing Minecraft server"""
+  stopServer(
+    """The id of the Minecraft server to stop"""
+    serverId: ID!
+  ): ServerResponse!
+}
+
+"""A port published by a Minecraft server container"""
+type Port {
+  """The port on the host an exposed port is mapped to"""
+  hostPort: Int
+
+  """The port exposed by a Minecraft server container"""
+  port: String!
+}
+
+"""The collection of possible queries"""
+type Query {
+  """A query for a single modpack"""
+  modpack(
+    """the id of the modpack to retrieve"""
+    modpackId: ID!
+  ): Modpack!
+
+  """A query for a collection of modpacks"""
+  modpacks(
+    """The number of the results page, starting at 0"""
+    page: Int! = 0
+
+    """Text to search for in the modpack names and descriptions"""
+    search: String! = ""
+  ): [Modpack!]!
+
+  """A query for a single Minecraft server"""
+  server(
+    """The id of the Minecraft server to retrieve"""
+    serverId: ID!
+  ): Server!
+
+  """A query for a collection of Minecraft servers"""
+  servers: [Server!]!
+
+  """A query for a collection of Mincraft game versions"""
+  versions: [String!]!
+}
+
+"""A Minecraft server container"""
+type Server {
+  """The date/time the server container was created"""
+  created: DateTime!
+
+  """The Minecraft game version that the server container is running"""
+  gameVersion: String!
+
+  """The id of the server container"""
+  id: ID!
+
+  """The image used by the server container"""
+  image: Image!
+
+  """The name of the server container"""
+  name: String!
+
+  """The owner of the server container"""
+  owner: String!
+
+  """A collections of ports published by the server container"""
+  ports: [Port!]!
+
+  """The date/time the server container was last started"""
+  started: DateTime!
+
+  """The status of the server container"""
+  status: StatusEnum!
+
+  """The type of Minecraft game the the server container is running"""
+  type: TypeEnum!
+
+  """A collection of volumes bound to the server container"""
+  volumes: [Volume!]!
+}
+
+"""
+A type that encapsulates error information returned by the Server mutation
+"""
+type ServerError {
+  """An error return by the Server mutation"""
+  error: String!
+}
+
+"""A union type used for returning the result of the Server mutation"""
+union ServerResponse = ServerSuccess | ServerError
+
+"""
+A type that encapsulates the information returned by successful Server mutation
+"""
+type ServerSuccess {
+  """The details of the Minecraft server added by the Server mutation"""
+  server: Server!
+}
+
+"""An enumeration of the possible server statuses"""
+enum StatusEnum {
+  """An available server"""
+  AVAILABLE
+
+  """An unavailable server"""
+  UNAVAILABLE
+}
+
+"""An enumeration of the possible Minecraft game types"""
+enum TypeEnum {
+  """A Minecraft game running with a CurseForge Modpack"""
+  CURSEFORGE
+
+  """A Minecraft game running with the Fabric loader"""
+  FABRIC
+
+  """A Minecraft game running with Folia"""
+  FOLIA
+
+  """A Minecraft game running with the Forge loader"""
+  FORGE
+
+  """A Minecraft game running with the NeoForge loader"""
+  NEOFORGE
+
+  """A Minecraft game running with Paper"""
+  PAPER
+
+  """A Minecraft game running with Purpur"""
+  PURPUR
+
+  """A Minecraft game running with the Quilt loader"""
+  QUILT
+
+  """A Minecraft game running with Spigot"""
+  SPIGOT
+
+  """A vanilla Minecraft game"""
+  VANILLA
+}
+
+"""
+A type that encapsulates the information about a volume bound to a Minecraft server container
+"""
+type Volume {
+  """The name of the volume"""
+  name: String!
+
+  """The path of the volume on the host"""
+  source: String!
+}

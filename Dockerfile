@@ -27,6 +27,7 @@ COPY package.json package-lock.json ./
 COPY app/package.json ./app/package.json
 RUN npm ci --workspace app --ignore-scripts
 COPY app ./app
+COPY api/schema.graphql ./api/schema.graphql
 RUN npm run build --workspace app
 
 

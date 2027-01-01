@@ -34,6 +34,7 @@
     "dev": "npm run dev -w app",
     "build": "npm run build -w app",
     "lint": "npm run lint --workspaces --if-present",
-    "test": "npm test --workspaces --if-present"
+    "test": "npm test --workspaces --if-present",
+    "lint:schema": "eslint --config app/eslint.config.js api/schema.graphql"
   }
 }

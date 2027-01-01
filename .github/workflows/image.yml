@@ -51,6 +51,7 @@ jobs:
             - 'package-lock.json'
           app:
             - 'app/**'
+            - 'api/schema.graphql'
             - 'package.json'
             - 'package-lock.json'
 
@@ -93,7 +94,20 @@ jobs:
 
       - name: lint the graphql schema
         working-directory: ./api
-        run: uv run strawberry export-schema main | npx graphql-schema-linter -s -e relay-page-info-spec
+        run: uv run strawberry export-schema cma.schema | npx graphql-schema-linter -s -e relay-page-info-spec
+
+      - name: check the checked-in schema is current
+        working-directory: ./api
+        # Re-export to a temp file and diff: a stale api/schema.graphql fails the
+        # job with the diff and the command that fixes it.
+        run: |
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          uv run strawberry export-schema cma.schema > "$tmp"
+          if ! diff -u schema.graphql "$tmp"; then
+            echo "::error::api/schema.graphql is out of date. Run api/export-schema.sh and commit api/schema.graphql."
+            exit 1
+          fi
 
       - name: test with pytest and coverage
         working-directory: ./api
@@ -179,6 +193,9 @@ jobs:
 
       - name: lint
         run: npm run lint -w app
+
+      - name: lint the graphql schema
+        run: npm run lint:schema
 
       - name: test with coverage
         # Runs the whole suite once and collects coverage; report only, so no
