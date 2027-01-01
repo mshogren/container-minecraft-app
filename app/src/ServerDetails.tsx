@@ -1,56 +1,61 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { AnyVariables, UseMutationState, UseQueryArgs } from 'urql';
+import { useMutation, useQuery, UseMutationState } from 'urql';
 import { EmptyMutationState, GraphQLComponent } from './GraphQLComponents';
 import {
-  ServerIdInput,
-  ServerInstanceData,
-  ServerStatus,
-  ServerType,
-  StartServer,
-  StopServer,
-  useGetServerByIdQuery,
-  useStartServerMutation,
-  useStopServerMutation,
-} from './ServerQueries';
+  ServerByIdDocument,
+  StartServerDocument,
+  StatusEnum as ServerStatus,
+  StopServerDocument,
+  TypeEnum as ServerType,
+} from './gql/graphql';
+import type {
+  ServerByIdQuery,
+  ServerByIdQueryVariables,
+  StartServerMutation,
+  StartServerMutationVariables,
+  StopServerMutation,
+  StopServerMutationVariables,
+} from './gql/graphql';
 import { formatDate, getEnumKeyByEnumValue } from './utils';
 
 function ServerDetails() {
   const { serverId } = useParams();
 
-  const response = useGetServerByIdQuery({
-    variables: { serverId } as AnyVariables,
+  const response = useQuery({
+    query: ServerByIdDocument,
+    variables: { serverId: serverId ?? '' },
     requestPolicy: 'network-only',
-  } as UseQueryArgs);
+  });
 
-  const [initialStartResult, startServer] = useStartServerMutation();
+  const [initialStartResult, startServer] = useMutation(StartServerDocument);
   const [startResult, setStartResult] = useState(initialStartResult);
-  const [initialStopResult, stopServer] = useStopServerMutation();
+  const [initialStopResult, stopServer] = useMutation(StopServerDocument);
   const [stopResult, setStopResult] = useState(initialStopResult);
 
   const handleStartClick = () => {
     setStartResult({ ...startResult, fetching: true });
-    startServer({ serverId } as ServerIdInput).then((result) =>
+    startServer({ serverId: serverId ?? '' }).then((result) =>
       setStartResult({ ...result, fetching: false } as UseMutationState<
-        StartServer,
-        ServerIdInput
+        StartServerMutation,
+        StartServerMutationVariables
       >)
     );
   };
 
   const handleStopClick = () => {
     setStopResult({ ...stopResult, fetching: true });
-    stopServer({ serverId } as ServerIdInput).then((result) =>
+    stopServer({ serverId: serverId ?? '' }).then((result) =>
       setStopResult({ ...result, fetching: false } as UseMutationState<
-        StopServer,
-        ServerIdInput
+        StopServerMutation,
+        StopServerMutationVariables
       >)
     );
   };
 
   const serverDetails = (
     transientStatus: string | undefined,
-    { server }: ServerInstanceData
+    { server }: ServerByIdQuery
   ) => {
     const { created, name, ports, started, status, type } = server;
     const formattedPorts =
@@ -132,7 +137,7 @@ function ServerDetails() {
 
   return (
     <div className="content">
-      <GraphQLComponent<ServerInstanceData, AnyVariables>
+      <GraphQLComponent<ServerByIdQuery, ServerByIdQueryVariables>
         content={{
           response,
           successRenderer: serverDetails.bind(null, undefined),

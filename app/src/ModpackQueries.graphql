@@ -1,0 +1,10 @@
+query Modpacks($search: String, $page: Int) {
+  modpacks(search: $search, page: $page) {
+    categories
+    downloadCount
+    id
+    name
+    summary
+    thumbnailUrl
+  }
+}

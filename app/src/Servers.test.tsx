@@ -7,7 +7,7 @@ import { Client, CombinedError, Provider, TypedDocumentNode } from 'urql';
 import { make, never } from 'wonka';
 import { AuthProvider } from 'react-oidc-context';
 import Servers from './Servers';
-import { GET_SERVERS } from './ServerQueries';
+import { ServersDocument } from './gql/graphql';
 import App from './App';
 
 vi.mock('react-oidc-context', () => {
@@ -165,7 +165,7 @@ describe('The servers page', () => {
 
       const mockClient = createMockClient(
         ({ query }: { query: TypedDocumentNode }) => {
-          if (query === GET_SERVERS) return mockStream(testData);
+          if (query === ServersDocument) return mockStream(testData);
           return never;
         }
       );

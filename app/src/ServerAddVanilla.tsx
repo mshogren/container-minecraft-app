@@ -6,21 +6,24 @@ import {
   useState,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AnyVariables, UseMutationState } from 'urql';
+import { useMutation, useQuery, UseMutationState } from 'urql';
 import { EmptyMutationState, GraphQLComponent } from './GraphQLComponents';
 import { ServerTypeDropdown } from './ServerAdd';
-import {
-  AddVanillaServer,
-  AddVanillaServerInput,
-  useAddVanillaServerMutation,
-} from './ServerQueries';
+import { AddVanillaServerDocument, VersionsDocument } from './gql/graphql';
+import type {
+  AddVanillaServerMutation,
+  AddVanillaServerMutationVariables,
+  VersionsQuery,
+  VersionsQueryVariables,
+} from './gql/graphql';
 import { Listbox, ServerNameInput } from './utils';
-import { useGetVersionsQuery, VersionListData } from './VersionQueries';
 
 function ServerAddVanilla() {
-  const response = useGetVersionsQuery();
+  const response = useQuery({ query: VersionsDocument });
 
-  const [initialMutationResult, addServer] = useAddVanillaServerMutation();
+  const [initialMutationResult, addServer] = useMutation(
+    AddVanillaServerDocument
+  );
   const [mutationResult, setMutationResult] = useState(initialMutationResult);
 
   const [name, setName] = useState('');
@@ -50,8 +53,8 @@ function ServerAddVanilla() {
     setMutationResult({ ...mutationResult, fetching: true });
     addServer({ name, version }).then((result) =>
       setMutationResult({ ...result, fetching: false } as UseMutationState<
-        AddVanillaServer,
-        AddVanillaServerInput
+        AddVanillaServerMutation,
+        AddVanillaServerMutationVariables
       >)
     );
   };
@@ -70,7 +73,7 @@ function ServerAddVanilla() {
     </>
   );
 
-  const addServerForm = (data: VersionListData) => (
+  const addServerForm = (data: VersionsQuery) => (
     <>
       <ServerTypeDropdown />
       <form className="pure-form" onSubmit={handleSubmit}>
@@ -125,7 +128,7 @@ function ServerAddVanilla() {
 
   return (
     <div className="content">
-      <GraphQLComponent<VersionListData, AnyVariables>
+      <GraphQLComponent<VersionsQuery, VersionsQueryVariables>
         content={{ response, successRenderer: addServerForm }}
         mutations={[
           {

@@ -6,16 +6,19 @@ import {
   useState,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useClient, UseMutationState } from 'urql';
+import { useClient, useMutation, UseMutationState } from 'urql';
 import { EmptyMutationState, GraphQLComponent } from './GraphQLComponents';
-import { GET_MODPACKS, ModpackData, ModpackListData } from './ModpackQueries';
+import { AddCurseforgeServerDocument, ModpacksDocument } from './gql/graphql';
+import type {
+  AddCurseforgeServerMutation,
+  AddCurseforgeServerMutationVariables,
+  ModpacksQuery,
+  ModpacksQueryVariables,
+} from './gql/graphql';
 import { ServerTypeDropdown } from './ServerAdd';
-import {
-  AddCurseforgeServer,
-  AddCurseforgeServerInput,
-  useAddCurseServerMutation,
-} from './ServerQueries';
 import { InfiniteListbox, ServerNameInput } from './utils';
+
+type ModpackData = ModpacksQuery['modpacks'][number];
 
 interface ModpackClickHandler {
   (event: MouseEvent<HTMLOptionElement>, modpacks: ModpackData[]): void;
@@ -51,12 +54,13 @@ function ModpackListbox(props: {
       page,
     });
 
-    const query = client.query(GET_MODPACKS, {
+    const query = client.query(ModpacksDocument, {
       search: encodeURI(search),
       page,
     });
 
     query.toPromise().then((result) => {
+      const modpacks = result.data?.modpacks;
       if (result.error)
         setListboxState({
           hasNextPage: false,
@@ -65,12 +69,12 @@ function ModpackListbox(props: {
           items: [{} as ModpackData],
           page,
         });
-      else if (result.data?.modpacks?.length > 0)
+      else if (modpacks?.length)
         setListboxState({
-          hasNextPage: result.data.modpacks.length > 0,
+          hasNextPage: modpacks.length > 0,
           isNextPageLoading: false,
           hasError: false,
-          items: [...items].concat(result.data.modpacks),
+          items: [...items].concat(modpacks),
           page: page + 1,
         });
       else
@@ -131,7 +135,9 @@ function ServerAddCurse() {
     }
   };
 
-  const [initialMutationResult, addServer] = useAddCurseServerMutation();
+  const [initialMutationResult, addServer] = useMutation(
+    AddCurseforgeServerDocument
+  );
   const [mutationResult, setMutationResult] = useState(initialMutationResult);
 
   const handleSubmit = (event: FormEvent) => {
@@ -139,8 +145,8 @@ function ServerAddCurse() {
     setMutationResult({ ...mutationResult, fetching: true });
     addServer({ name, modpackId: modpack.id }).then((result) =>
       setMutationResult({ ...result, fetching: false } as UseMutationState<
-        AddCurseforgeServer,
-        AddCurseforgeServerInput
+        AddCurseforgeServerMutation,
+        AddCurseforgeServerMutationVariables
       >)
     );
   };
@@ -234,7 +240,7 @@ function ServerAddCurse() {
 
   return (
     <div className="content">
-      <GraphQLComponent<ModpackListData, object>
+      <GraphQLComponent<ModpacksQuery, ModpacksQueryVariables>
         content={addServerForm()}
         mutations={[
           {

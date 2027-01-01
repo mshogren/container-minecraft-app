@@ -90,10 +90,6 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/**/*.{ts,tsx}'],
-    processor: graphqlPlugin.processor,
-  },
-  {
     files: ['**/*.graphql'],
     ignores: ['api/schema.graphql'],
     languageOptions: { parser: graphqlPlugin.parser },
