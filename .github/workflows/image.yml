@@ -191,6 +191,18 @@ jobs:
       - name: install dependencies
         run: npm ci
 
+      - name: check generated graphql types are current
+        run: |
+          rm -rf app/src/gql
+          npm run codegen -w app
+          changes="$(git status --porcelain -- app/src/gql)"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            git diff -- app/src/gql
+            echo "::error::app/src/gql is out of date. Run 'npm run codegen -w app' and commit app/src/gql."
+            exit 1
+          fi
+
       - name: lint
         run: npm run lint -w app
 

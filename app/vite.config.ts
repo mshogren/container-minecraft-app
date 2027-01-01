@@ -30,7 +30,12 @@ export default defineConfig(({ mode }) => {
         // Scripts are measured too: they run in CI and decide whether a build
         // fails, so a change to one has to be visible to the coverage gate.
         include: ['src/**/*.{ts,tsx}', 'scripts/**/*.ts'],
-        exclude: ['src/**/*.test.tsx', 'src/main.tsx', 'src/vite-env.d.ts'],
+        exclude: [
+          'src/**/*.test.tsx',
+          'src/main.tsx',
+          'src/vite-env.d.ts',
+          'src/gql/**',
+        ],
         // lcov is what Codecov reads; json-summary and html stay for the job
         // summary and for humans.
         reporter: ['text-summary', 'html', 'json-summary', 'lcov'],
