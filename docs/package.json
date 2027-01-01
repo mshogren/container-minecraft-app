@@ -18,7 +18,7 @@
   },
   "homepage": "https://github.com/mshogren/container-minecraft-app#readme",
   "dependencies": {
-    "purecss": "3.1.0"
+    "purecss": "3.2.0"
   },
   "devDependencies": {
     "@fullhuman/postcss-purgecss": "9.1.0",
