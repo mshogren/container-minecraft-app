@@ -163,11 +163,13 @@ function ServerAddCurse() {
     if (modpack) {
       return (
         <>
-          <img
-            height={128}
-            src={modpack.thumbnailUrl}
-            alt={`${modpack.name} thumbnail`}
-          />
+          {modpack.thumbnailUrl ? (
+            <img
+              height={128}
+              src={modpack.thumbnailUrl}
+              alt={`${modpack.name} thumbnail`}
+            />
+          ) : null}
           <div>
             <b>{modpack.name}</b>
           </div>

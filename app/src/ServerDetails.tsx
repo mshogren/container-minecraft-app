@@ -119,10 +119,10 @@ function ServerDetails() {
               <td>{formattedPorts}</td>
             </tr>
             <tr>
-              <td>{formatDate(started)}</td>
+              <td>{formatDate(new Date(started))}</td>
             </tr>
             <tr>
-              <td>{formatDate(created)}</td>
+              <td>{formatDate(new Date(created))}</td>
             </tr>
           </tbody>
         </table>

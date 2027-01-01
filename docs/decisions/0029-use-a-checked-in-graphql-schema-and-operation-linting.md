@@ -221,6 +221,47 @@ Implemented in Story #3382:
   hand-editing `app/src/gql/`; `api/README.md` keeps only the schema-export
   note and top-level `README.md` is unchanged (Bazeia decision).
 
+Implemented in Story #3383:
+
+* `app/src/ServerQueries.tsx`, `ModpackQueries.tsx` and `VersionQueries.tsx`
+  now alias generated response and mutation-variable types imported with
+  `import type` from `./gql/graphql`; exported names used by components are
+  unchanged, `ServerData.volume` and `ModpackInstanceData` are gone, and
+  `AddVanillaServerInput`, `AddCurseforgeServerInput` and `ServerIdInput` alias
+  the generated `...MutationVariables` types.
+* `ServerType` and `ServerStatus` re-export the generated `TypeEnum` and
+  `StatusEnum` const objects from `./gql/graphql`; this adds the six server
+  types from #3355 (Folia, Neoforge, Paper, Purpur, Quilt, Spigot) so
+  `ServerDetails` labels all 10 types instead of rendering blank for them.
+* Occurrences of the generated `DateTime` strings are converted at the call
+  sites with `formatDate(new Date(x))` in `Servers.tsx` and
+  `ServerDetails.tsx`. `app/src/utils.tsx` `formatDate` now returns
+  `date.toLocaleString('en-CA')` directly instead of round-tripping through
+  `Date.parse(date.toString())`, which turned year 0001 into 2001 (Bazeia
+  review overrode the earlier constraint to leave `utils.tsx` unchanged).
+  `ModpackData.thumbnailUrl` is now `string | null` and `ServerAddCurse`
+  renders no `<img>` when it is absent. Tests cover a modpack with and without
+  a thumbnail; the ServerDetails/Servers test fixtures were left unchanged
+  (they are passed as `unknown` mocks). Per review, the year-0001 call-site
+  tests and the 10-server-type `it.each` label test were removed, and no tests
+  were added to lift the mutation score; the threshold is not lowered. No generated `gql()` tag or typed document is imported; the
+  urql `gql` literals stay.
+* `app/scripts/mutation-diff.ts` now filters Stryker's report `files` to the
+  changed-files list before summarising, so entries restored from main's
+  incremental cache in `reports/stryker-incremental.json` cannot dilute the
+  changed-file score; a unit test covers a low-scoring cached file alongside
+  the changed file.
+* Measured on this branch: 80/80 tests pass; coverage 93.93% statements
+  (325/346) and 94.83% lines (312/329); fresh scoped Stryker on the seven
+  changed hand-written files (`ServerQueries`, `ModpackQueries`,
+  `VersionQueries`, `ServerAddCurse`, `ServerDetails`, `Servers`, `utils`)
+  scored 133/233 detected (57.08%: ServerQueries 8/14, ModpackQueries 0/3,
+  VersionQueries 2/3, ServerAddCurse 57/86, ServerDetails 34/42, Servers 9/11,
+  utils 23/74), below the 60% mutation gate because newly included `utils`
+  scores 31.1%; the gate was not lowered and tests were not added to lift it
+  (Bazeia decision to merge with the gate red). `npm run build -w app` and
+  `npm run lint -w app` pass.
+
 ### Measured evidence (2026-12-09, repeated on this branch)
 
 * **Schema export:** `uv sync --locked --no-dev` + `strawberry export-schema`
@@ -332,9 +373,6 @@ Bad, because
 * A strawberry-graphql bump that changes exported SDL formatting makes the
   drift check fail until `api/export-schema.sh` is run and the result
   committed.
-* Hand-written response interfaces are still unchecked until Story #3383 aliases
-  them to the generated types; the generated files exist and compile but are not
-  yet imported by app code.
 * Generated `app/src/gql/**` files are excluded from ESLint, Prettier, Stryker,
   mutation-diff, coverage and Codecov, so changes to generator versions can
   churn committed output without affecting the quality gates; the drift check is

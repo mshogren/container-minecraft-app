@@ -1,21 +1,9 @@
 import { gql, useQuery, UseQueryArgs } from 'urql';
+import type { GetModpacksQuery } from './gql/graphql';
 
-export interface ModpackData {
-  categories: string[];
-  downloadCount: number;
-  id: string;
-  name: string;
-  summary: string;
-  thumbnailUrl: string;
-}
+export type ModpackData = GetModpacksQuery['modpacks'][number];
 
-export interface ModpackListData {
-  modpacks: ModpackData[];
-}
-
-export interface ModpackInstanceData {
-  modpack: ModpackData;
-}
+export type ModpackListData = GetModpacksQuery;
 
 export const GET_MODPACKS = gql`
   query GetModpacks($search: String, $page: Int) {
