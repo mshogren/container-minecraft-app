@@ -111,35 +111,51 @@ def _validate_discovery(document: Any) -> dict:
     return document
 
 
+def _get_discovery_locked(cache: _AuthorityCache, authority: str) -> Any:
+    now = monotonic()
+    if (cache.discovery is not None
+            and now - cache.discovery_at < CACHE_TTL_SECONDS):
+        return cache.discovery
+    if (cache.last_discovery_attempt_at is not None
+            and now - cache.last_discovery_attempt_at
+            < REFRESH_COOLDOWN_SECONDS):
+        if (cache.discovery is not None
+                and now - cache.discovery_at < MAX_STALE_SECONDS):
+            return cache.discovery
+        raise AuthError(METADATA_UNAVAILABLE, 503)
+    cache.last_discovery_attempt_at = now
+    try:
+        discovery = _validate_discovery(
+            _fetch_json(discovery_url(authority)))
+    except _MetadataUnavailable as error:
+        logger.warning(
+            "OpenID configuration from %s could not be retrieved: %s",
+            authority, error)
+        if (cache.discovery is not None
+                and now - cache.discovery_at < MAX_STALE_SECONDS):
+            return cache.discovery
+        raise AuthError(METADATA_UNAVAILABLE, 503) from error
+    cache.discovery = discovery
+    cache.discovery_at = now
+    return discovery
+
+
 def get_openid_configuration(authority: str) -> Any:
     cache = _get_cache(authority)
-    with cache.discovery_lock:
-        now = monotonic()
-        if (cache.discovery is not None
-                and now - cache.discovery_at < CACHE_TTL_SECONDS):
-            return cache.discovery
-        if (cache.last_discovery_attempt_at is not None
-                and now - cache.last_discovery_attempt_at
-                < REFRESH_COOLDOWN_SECONDS):
-            if (cache.discovery is not None
-                    and now - cache.discovery_at < MAX_STALE_SECONDS):
-                return cache.discovery
-            raise AuthError(METADATA_UNAVAILABLE, 503)
-        cache.last_discovery_attempt_at = now
-        try:
-            discovery = _validate_discovery(
-                _fetch_json(discovery_url(authority)))
-        except _MetadataUnavailable as error:
-            logger.warning(
-                "OpenID configuration from %s could not be retrieved: %s",
-                authority, error)
-            if (cache.discovery is not None
-                    and now - cache.discovery_at < MAX_STALE_SECONDS):
-                return cache.discovery
-            raise AuthError(METADATA_UNAVAILABLE, 503) from error
-        cache.discovery = discovery
-        cache.discovery_at = now
+    now = monotonic()
+    discovery = cache.discovery
+    discovered_at = cache.discovery_at
+    if discovery is not None and now - discovered_at < CACHE_TTL_SECONDS:
         return discovery
+    if cache.discovery_lock.acquire(blocking=False):
+        try:
+            return _get_discovery_locked(cache, authority)
+        finally:
+            cache.discovery_lock.release()
+    if discovery is not None and now - discovered_at < MAX_STALE_SECONDS:
+        return discovery
+    with cache.discovery_lock:
+        return _get_discovery_locked(cache, authority)
 
 
 def _usable_keys(keys: Any) -> List[dict]:
@@ -180,34 +196,50 @@ def _fetch_keys(authority: str) -> List[dict]:
     return _usable_keys(data.get("keys"))
 
 
+def _get_keys_locked(cache: _AuthorityCache, authority: str) -> List[dict]:
+    now = monotonic()
+    if cache.keys is not None and now - cache.keys_at < CACHE_TTL_SECONDS:
+        return cache.keys
+    if (cache.last_keys_attempt_at is not None
+            and now - cache.last_keys_attempt_at
+            < REFRESH_COOLDOWN_SECONDS):
+        if (cache.keys is not None
+                and now - cache.keys_at < MAX_STALE_SECONDS):
+            return cache.keys
+        raise AuthError(METADATA_UNAVAILABLE, 503)
+    cache.last_keys_attempt_at = now
+    try:
+        keys = _fetch_keys(authority)
+    except (AuthError, _MetadataUnavailable, KeyError, TypeError) as error:
+        logger.warning("JWKS for %s could not be retrieved: %s",
+                       authority, error)
+        if (cache.keys is not None
+                and now - cache.keys_at < MAX_STALE_SECONDS):
+            return cache.keys
+        if isinstance(error, AuthError):
+            raise
+        raise AuthError(METADATA_UNAVAILABLE, 503) from error
+    cache.keys = keys
+    cache.keys_at = now
+    return keys
+
+
 def get_keys(authority: str) -> List[dict]:
     cache = _get_cache(authority)
-    with cache.keys_lock:
-        now = monotonic()
-        if cache.keys is not None and now - cache.keys_at < CACHE_TTL_SECONDS:
-            return cache.keys
-        if (cache.last_keys_attempt_at is not None
-                and now - cache.last_keys_attempt_at
-                < REFRESH_COOLDOWN_SECONDS):
-            if (cache.keys is not None
-                    and now - cache.keys_at < MAX_STALE_SECONDS):
-                return cache.keys
-            raise AuthError(METADATA_UNAVAILABLE, 503)
-        cache.last_keys_attempt_at = now
-        try:
-            keys = _fetch_keys(authority)
-        except (AuthError, _MetadataUnavailable, KeyError, TypeError) as error:
-            logger.warning("JWKS for %s could not be retrieved: %s",
-                           authority, error)
-            if (cache.keys is not None
-                    and now - cache.keys_at < MAX_STALE_SECONDS):
-                return cache.keys
-            if isinstance(error, AuthError):
-                raise
-            raise AuthError(METADATA_UNAVAILABLE, 503) from error
-        cache.keys = keys
-        cache.keys_at = now
+    now = monotonic()
+    keys = cache.keys
+    keys_at = cache.keys_at
+    if keys is not None and now - keys_at < CACHE_TTL_SECONDS:
         return keys
+    if cache.keys_lock.acquire(blocking=False):
+        try:
+            return _get_keys_locked(cache, authority)
+        finally:
+            cache.keys_lock.release()
+    if keys is not None and now - keys_at < MAX_STALE_SECONDS:
+        return keys
+    with cache.keys_lock:
+        return _get_keys_locked(cache, authority)
 
 
 def select_key(keys: List[dict], kid: str) -> Optional[dict]:

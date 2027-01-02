@@ -154,14 +154,17 @@ The behaviour changes are implemented and tested in separate stories of epic
 * Setting `authority` without `client_id` fails at startup.
 * Discovery and JWKS are cached per authority with a **300 s TTL**; repeated
   valid requests make no further IdP calls. Concurrent requests on a cold or
-  expired entry share one fetch per authority (single-flight), and a failed
-  fetch is retried at most once per **30 s cooldown**.
+  expired entry share one fetch per authority (single-flight). Requests with
+  usable cached keys or discovery are served without waiting for an in-flight
+  refresh; a cold cache or an entry past the stale bound waits for the fetch. A
+  failed fetch is retried at most once per **30 s cooldown**.
 * An unknown `kid` triggers at most one refresh per **30 s cooldown** window,
   then returns 401.
-* Outbound calls have a **5 s timeout**. During an outage cached keys work for a
-  bounded stale period of **3600 s measured from the last successful fetch**,
-  so an API idle past that bound has no stale grace and returns 503; with no
-  usable keys the API returns 503.
+* Outbound calls have a **5 s socket timeout** (per socket read, not a bound on
+  the whole fetch, so a provider trickling bytes can still hold a fetch open).
+  During an outage cached keys work for a bounded stale period of **3600 s
+  measured from the last successful fetch**, so an API idle past that bound has
+  no stale grace and returns 503; with no usable keys the API returns 503.
 * Discovery documents are validated before caching (a dict with a string
   `jwks_uri`), and JWKS entries are limited to RSA signing keys (`use` absent or
   `sig`, `alg` absent or `RS256`) that PyJWT can build; unusable entries are
@@ -169,8 +172,9 @@ The behaviour changes are implemented and tested in separate stories of epic
 * Validation uses **PyJWT** (`pyjwt[crypto]`), replacing python-jose:
   `jwt.decode` is called with `algorithms=["RS256"]`,
   `options={"require": ["exp", "iss", "aud", "sub"]}`, a required `kid` header
-  and a 30 s `leeway` so an IdP clock slightly ahead does not reject a fresh
-  token. The metadata cache is our own per-authority cache rather than
+  and a 30 s `leeway` applied in both directions: a token expired up to 30 s
+  ago is accepted, and a provider clock up to 30 s ahead is tolerated. The
+  metadata cache is our own per-authority cache rather than
   `PyJWKClient`: `PyJWKClient` has no bounded stale fallback, and the refresh
   cooldown, outage throttle and single-flight fetch must cover both the
   discovery document and the JWKS.
@@ -182,7 +186,9 @@ The behaviour changes are implemented and tested in separate stories of epic
 * Validation produces an **HTTP 401 before the resolvers run**; previously an
   invalid token became an HTTP 200 GraphQL error because validation happened
   inside the resolver context. This applies to every `/graphql` request,
-  including GraphiQL's `GET /graphql`, when a provider is configured.
+  including GraphiQL's `GET /graphql`, when a provider is configured. WebSocket
+  connections authenticate during the connect handshake and the token is not
+  re-checked for individual messages on the open connection.
 
 Rejected: fetching discovery and JWKS per request; a TTL cache without a
 refresh cooldown; relying on the JWT library's default algorithm selection.

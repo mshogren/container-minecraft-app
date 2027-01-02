@@ -3,7 +3,7 @@ import http.client
 import json
 import logging
 import time
-from threading import Barrier, Lock as ThreadLock, Thread
+from threading import Barrier, Event, Lock as ThreadLock, Thread
 
 import jwt
 import pytest
@@ -59,6 +59,7 @@ class FakeProvider:
         self.calls = []
         self.error = None
         self.delay = 0.0
+        self.hook = None
         self._lock = ThreadLock()
 
     def __call__(self, uri, timeout=None):
@@ -68,6 +69,9 @@ class FakeProvider:
             error = self.error
             discovery = self.discovery
             jwks = self.jwks
+            hook = self.hook
+        if hook is not None:
+            hook(uri)
         if self.delay:
             time.sleep(self.delay)
         if error is not None:
@@ -100,8 +104,9 @@ def provider(monkeypatch):
     return fake
 
 
+# pylint: disable=too-many-arguments,too-many-positional-arguments
 def make_token(claims=None, kid="key-1", key=PRIVATE_KEY, algorithm="RS256",
-               headers=None):
+               headers=None, keep_none=False):
     payload = {
         "iss": AUTHORITY,
         "aud": AUDIENCE,
@@ -110,7 +115,7 @@ def make_token(claims=None, kid="key-1", key=PRIVATE_KEY, algorithm="RS256",
         "name": "Test User",
     }
     for name, value in (claims or {}).items():
-        if value is None:
+        if value is None and not keep_none:
             payload.pop(name, None)
         else:
             payload[name] = value
@@ -336,6 +341,36 @@ class TestOpenidConfiguration:
         assert len(provider.calls) == 1
 
     @staticmethod
+    def test_stale_discovery_is_served_while_refresh_is_hung(provider, clock):
+        good = get_openid_configuration(AUTHORITY)
+        clock[0] += auth.CACHE_TTL_SECONDS + 1
+        started = Event()
+        release = Event()
+
+        def block(_uri):
+            if not started.is_set():
+                started.set()
+                release.wait(5)
+
+        provider.hook = block
+        results = {}
+
+        def refresh():
+            results["discovery"] = get_openid_configuration(AUTHORITY)
+
+        thread = Thread(target=refresh, daemon=True)
+        thread.start()
+        assert started.wait(2)
+        before = time.monotonic()
+        assert get_openid_configuration(AUTHORITY) == good
+        elapsed = time.monotonic() - before
+        release.set()
+        thread.join(2)
+
+        assert elapsed < 1
+        assert results["discovery"] == good
+
+    @staticmethod
     def test_failures_are_logged(provider, caplog):
         provider.error = OSError("provider down")
 
@@ -519,6 +554,37 @@ class TestKeys:
             provider.discovery["jwks_uri"],
         ]
 
+    @staticmethod
+    def test_stale_keys_are_served_while_refresh_is_hung(provider, clock):
+        get_keys(AUTHORITY)
+        clock[0] += auth.CACHE_TTL_SECONDS + 1
+        started = Event()
+        release = Event()
+
+        def block(_uri):
+            if not started.is_set():
+                started.set()
+                release.wait(5)
+
+        provider.hook = block
+        results = {}
+
+        def refresh():
+            results["keys"] = get_keys(AUTHORITY)
+
+        thread = Thread(target=refresh, daemon=True)
+        thread.start()
+        assert started.wait(2)
+        before = time.monotonic()
+        keys = get_keys(AUTHORITY)
+        elapsed = time.monotonic() - before
+        release.set()
+        thread.join(2)
+
+        assert keys == [PUBLIC_JWK]
+        assert elapsed < 1
+        assert results["keys"] == [PUBLIC_JWK]
+
 
 class TestSelectKey:
     @staticmethod
@@ -577,6 +643,40 @@ class TestGetPayload:
         assert len(provider.calls) == 2
 
     @staticmethod
+    def test_fresh_keys_do_not_wait_for_a_junk_kid_refresh(provider):
+        get_payload(make_token(), AUTHORITY, AUDIENCE)
+        started = Event()
+        release = Event()
+
+        def block(_uri):
+            if not started.is_set():
+                started.set()
+                release.wait(5)
+
+        provider.hook = block
+        results = {}
+
+        def junk_kid():
+            try:
+                get_payload(make_token(kid="junk", key=OTHER_PRIVATE_KEY),
+                            AUTHORITY, AUDIENCE)
+            except AuthError as error:
+                results["error"] = error
+
+        thread = Thread(target=junk_kid, daemon=True)
+        thread.start()
+        assert started.wait(2)
+        before = time.monotonic()
+        payload = get_payload(make_token(), AUTHORITY, AUDIENCE)
+        elapsed = time.monotonic() - before
+        release.set()
+        thread.join(2)
+
+        assert payload["sub"] == "user-1"
+        assert elapsed < 1
+        assert results["error"].status_code == 401
+
+    @staticmethod
     def test_concurrent_unknown_kid_refresh_is_single_flight(provider):
         get_payload(make_token(), AUTHORITY, AUDIENCE)
         provider.jwks = {"keys": [OTHER_JWK]}
@@ -598,7 +698,7 @@ class TestGetPayload:
         assert payload["aud"] == AUDIENCE
 
     @staticmethod
-    @pytest.mark.parametrize("name", [None, 123])
+    @pytest.mark.parametrize("name", [123, ["some"]])
     def test_non_string_name_defaults_to_empty(provider, name):
         payload = get_payload(make_token({"name": name}), AUTHORITY, AUDIENCE)
 
@@ -607,6 +707,16 @@ class TestGetPayload:
     @staticmethod
     def test_missing_name_defaults_to_empty(provider):
         payload = get_payload(make_token({"name": None}), AUTHORITY, AUDIENCE)
+
+        assert payload["name"] == ""
+
+    @staticmethod
+    def test_null_name_defaults_to_empty(provider):
+        token = make_token({"name": None}, keep_none=True)
+        unverified = jwt.decode(token, options={"verify_signature": False})
+        assert unverified["name"] is None
+
+        payload = get_payload(token, AUTHORITY, AUDIENCE)
 
         assert payload["name"] == ""
 
