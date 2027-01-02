@@ -1,7 +1,9 @@
+import http.client
 import json
-from dataclasses import dataclass
-from time import monotonic
+import logging
+from dataclasses import dataclass, field
 from threading import Lock
+from time import monotonic
 from typing import Any, List, Optional
 from urllib.request import urlopen
 
@@ -16,11 +18,14 @@ CACHE_TTL_SECONDS = 300
 MAX_STALE_SECONDS = 3600
 REFRESH_COOLDOWN_SECONDS = 30
 HTTP_TIMEOUT_SECONDS = 5
+JWT_LEEWAY_SECONDS = 30
 
 METADATA_UNAVAILABLE = {
     "code": "metadata_unavailable",
     "description": "OpenID provider metadata could not be retrieved",
 }
+
+logger = logging.getLogger(__name__)
 
 
 class AuthError(Exception):
@@ -36,12 +41,16 @@ class _MetadataUnavailable(Exception):
 
 @dataclass
 class _AuthorityCache:
-    discovery: Optional[Any] = None
+    # pylint: disable=too-many-instance-attributes
+    discovery: Optional[dict] = None
     discovery_at: float = 0.0
+    last_discovery_attempt_at: Optional[float] = None
     keys: Optional[List[dict]] = None
     keys_at: float = 0.0
     last_keys_attempt_at: Optional[float] = None
     last_kid_refresh_at: Optional[float] = None
+    discovery_lock: Lock = field(default_factory=Lock)
+    keys_lock: Lock = field(default_factory=Lock)
 
 
 _cache: dict[str, _AuthorityCache] = {}
@@ -90,113 +99,169 @@ def _fetch_json(uri: str) -> Any:
     try:
         with urlopen(uri, timeout=HTTP_TIMEOUT_SECONDS) as response:
             return json.loads(response.read())
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, TypeError, http.client.HTTPException) as error:
         raise _MetadataUnavailable(str(error)) from error
+
+
+def _validate_discovery(document: Any) -> dict:
+    if (not isinstance(document, dict)
+            or not isinstance(document.get("jwks_uri"), str)
+            or not document.get("jwks_uri")):
+        raise _MetadataUnavailable("Invalid OpenID Configuration document")
+    return document
 
 
 def get_openid_configuration(authority: str) -> Any:
     cache = _get_cache(authority)
-    now = monotonic()
-    with _cache_lock:
+    with cache.discovery_lock:
+        now = monotonic()
         if (cache.discovery is not None
                 and now - cache.discovery_at < CACHE_TTL_SECONDS):
             return cache.discovery
-    try:
-        discovery = _fetch_json(discovery_url(authority))
-    except _MetadataUnavailable as error:
-        with _cache_lock:
-            stale = cache.discovery
-            discovered_at = cache.discovery_at
-        if stale is not None and now - discovered_at < MAX_STALE_SECONDS:
-            return stale
-        raise AuthError(METADATA_UNAVAILABLE, 503) from error
-    with _cache_lock:
+        if (cache.last_discovery_attempt_at is not None
+                and now - cache.last_discovery_attempt_at
+                < REFRESH_COOLDOWN_SECONDS):
+            if (cache.discovery is not None
+                    and now - cache.discovery_at < MAX_STALE_SECONDS):
+                return cache.discovery
+            raise AuthError(METADATA_UNAVAILABLE, 503)
+        cache.last_discovery_attempt_at = now
+        try:
+            discovery = _validate_discovery(
+                _fetch_json(discovery_url(authority)))
+        except _MetadataUnavailable as error:
+            logger.warning(
+                "OpenID configuration from %s could not be retrieved: %s",
+                authority, error)
+            if (cache.discovery is not None
+                    and now - cache.discovery_at < MAX_STALE_SECONDS):
+                return cache.discovery
+            raise AuthError(METADATA_UNAVAILABLE, 503) from error
         cache.discovery = discovery
         cache.discovery_at = now
-    return discovery
+        return discovery
+
+
+def _usable_keys(keys: Any) -> List[dict]:
+    if not isinstance(keys, list):
+        raise _MetadataUnavailable("JWKS did not contain a key list")
+    usable = []
+    for entry in keys:
+        if not isinstance(entry, dict):
+            continue
+        kid = entry.get("kid")
+        if not isinstance(kid, str) or not kid:
+            continue
+        if entry.get("kty") != "RSA":
+            continue
+        use = entry.get("use")
+        if use is not None and use != "sig":
+            continue
+        alg = entry.get("alg")
+        if alg is not None and alg != "RS256":
+            continue
+        try:
+            PyJWK.from_dict(entry).key
+        except (jwt.PyJWTError, TypeError, ValueError, KeyError,
+                AttributeError):
+            continue
+        usable.append(entry)
+    if not usable:
+        raise _MetadataUnavailable("JWKS contained no usable signing keys")
+    return usable
 
 
 def _fetch_keys(authority: str) -> List[dict]:
-    discovery = get_openid_configuration(authority)
+    discovery = _validate_discovery(get_openid_configuration(authority))
     data = _fetch_json(discovery["jwks_uri"])
-    keys = data["keys"]
-    if not isinstance(keys, list) or not keys:
-        raise _MetadataUnavailable("JWKS contained no keys")
-    return keys
+    if not isinstance(data, dict):
+        raise _MetadataUnavailable(
+            "JWKS endpoint did not return a JSON object")
+    return _usable_keys(data.get("keys"))
 
 
 def get_keys(authority: str) -> List[dict]:
     cache = _get_cache(authority)
-    now = monotonic()
-    with _cache_lock:
+    with cache.keys_lock:
+        now = monotonic()
         if cache.keys is not None and now - cache.keys_at < CACHE_TTL_SECONDS:
             return cache.keys
-        cooling_down = (
-            cache.last_keys_attempt_at is not None
-            and now - cache.last_keys_attempt_at < REFRESH_COOLDOWN_SECONDS
-        )
-        if cooling_down and cache.keys is None:
+        if (cache.last_keys_attempt_at is not None
+                and now - cache.last_keys_attempt_at
+                < REFRESH_COOLDOWN_SECONDS):
+            if (cache.keys is not None
+                    and now - cache.keys_at < MAX_STALE_SECONDS):
+                return cache.keys
             raise AuthError(METADATA_UNAVAILABLE, 503)
-        if (cooling_down
-                and now - cache.keys_at < MAX_STALE_SECONDS):
-            return cache.keys
         cache.last_keys_attempt_at = now
-    try:
-        keys = _fetch_keys(authority)
-    except (AuthError, _MetadataUnavailable, KeyError, TypeError) as error:
-        with _cache_lock:
-            stale = cache.keys
-            fetched_at = cache.keys_at
-        if stale is not None and now - fetched_at < MAX_STALE_SECONDS:
-            return stale
-        if isinstance(error, AuthError):
-            raise
-        raise AuthError(METADATA_UNAVAILABLE, 503) from error
-    with _cache_lock:
+        try:
+            keys = _fetch_keys(authority)
+        except (AuthError, _MetadataUnavailable, KeyError, TypeError) as error:
+            logger.warning("JWKS for %s could not be retrieved: %s",
+                           authority, error)
+            if (cache.keys is not None
+                    and now - cache.keys_at < MAX_STALE_SECONDS):
+                return cache.keys
+            if isinstance(error, AuthError):
+                raise
+            raise AuthError(METADATA_UNAVAILABLE, 503) from error
         cache.keys = keys
         cache.keys_at = now
-    return keys
+        return keys
 
 
 def select_key(keys: List[dict], kid: str) -> Optional[dict]:
-    return next((key for key in keys if key.get("kid") == kid), None)
+    return next((key for key in keys
+                 if isinstance(key, dict) and key.get("kid") == kid), None)
+
+
+def _unknown_kid_error() -> AuthError:
+    return AuthError({"code": "invalid_token",
+                      "description": "Unknown signing key"}, 401)
 
 
 def _refresh_unknown_kid(authority: str, kid: str) -> dict:
     cache = _get_cache(authority)
-    now = monotonic()
-    with _cache_lock:
+    with cache.keys_lock:
+        now = monotonic()
+        key = select_key(cache.keys or [], kid)
+        if key is not None:
+            return key
         if (cache.last_kid_refresh_at is not None
-                and now - cache.last_kid_refresh_at < REFRESH_COOLDOWN_SECONDS):
-            raise AuthError({"code": "invalid_token",
-                             "description": f"Unknown signing key: {kid}"}, 401)
+                and now - cache.last_kid_refresh_at
+                < REFRESH_COOLDOWN_SECONDS):
+            raise _unknown_kid_error()
         cache.last_kid_refresh_at = now
-    try:
-        keys = _fetch_keys(authority)
-    except (AuthError, _MetadataUnavailable, KeyError, TypeError) as error:
-        raise AuthError({"code": "invalid_token",
-                         "description": f"Unknown signing key: {kid}"}, 401) from error
-    with _cache_lock:
+        try:
+            keys = _fetch_keys(authority)
+        except (AuthError, _MetadataUnavailable, KeyError, TypeError) as error:
+            logger.warning("JWKS refresh for %s failed: %s", authority, error)
+            raise _unknown_kid_error() from error
         cache.keys = keys
         cache.keys_at = now
-    key = select_key(keys, kid)
-    if key is None:
-        raise AuthError({"code": "invalid_token",
-                         "description": f"Unknown signing key: {kid}"}, 401)
-    return key
+        key = select_key(keys, kid)
+        if key is None:
+            raise _unknown_kid_error()
+        return key
 
 
 def get_signing_key(authority: str, kid: str) -> Any:
     key = select_key(get_keys(authority), kid)
     if key is None:
         key = _refresh_unknown_kid(authority, kid)
-    return PyJWK.from_dict(key).key
+    try:
+        return PyJWK.from_dict(key).key
+    except (jwt.PyJWTError, TypeError, ValueError, KeyError,
+            AttributeError) as error:
+        raise AuthError(
+            {"code": "invalid_token",
+             "description": "Unable to use signing key"}, 401) from error
 
 
 def get_payload(token: str, authority: str, audience: str) -> Any:
     try:
         header = jwt.get_unverified_header(token)
-    except jwt.PyJWTError as error:
+    except (jwt.PyJWTError, TypeError, ValueError, AttributeError) as error:
         raise AuthError(
             {"code": "invalid_token",
              "description": "Unable to parse authentication token."},
@@ -215,6 +280,7 @@ def get_payload(token: str, authority: str, audience: str) -> Any:
             algorithms=["RS256"],
             audience=audience,
             issuer=authority,
+            leeway=JWT_LEEWAY_SECONDS,
             options={"require": ["exp", "iss", "aud", "sub"]},
         )
     except jwt.ExpiredSignatureError as error:
@@ -222,14 +288,21 @@ def get_payload(token: str, authority: str, audience: str) -> Any:
             {"code": "token_expired",
              "description": "token is expired"},
             401) from error
-    except jwt.PyJWTError as error:
+    except (jwt.PyJWTError, TypeError, ValueError, AttributeError) as error:
         raise AuthError(
             {"code": "invalid_claims",
              "description": "Unable to validate authentication token."},
             401) from error
     if isinstance(payload.get("aud"), list):
         payload["aud"] = audience
-    payload.setdefault("name", "")
+    subject = payload.get("sub")
+    if not isinstance(subject, str) or not subject:
+        raise AuthError(
+            {"code": "invalid_claims",
+             "description": "Invalid subject claim"},
+            401)
+    if not isinstance(payload.get("name"), str):
+        payload["name"] = ""
     return payload
 
 

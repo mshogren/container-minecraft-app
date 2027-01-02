@@ -152,26 +152,37 @@ The behaviour changes are implemented and tested in separate stories of epic
 * Missing, malformed, expired, wrongly signed, wrong-issuer or wrong-audience
   tokens return 401, as do tokens missing `kid`, `exp`, `iss`, `aud` or `sub`.
 * Setting `authority` without `client_id` fails at startup.
-* Discovery and JWKS are cached per authority with a TTL; repeated valid
-  requests make no further IdP calls.
-* An unknown `kid` triggers at most one refresh per cooldown window, then
-  returns 401.
-* Outbound calls have timeouts. During an outage cached keys work for a bounded
-  stale period; with no usable keys the API returns 503.
+* Discovery and JWKS are cached per authority with a **300 s TTL**; repeated
+  valid requests make no further IdP calls. Concurrent requests on a cold or
+  expired entry share one fetch per authority (single-flight), and a failed
+  fetch is retried at most once per **30 s cooldown**.
+* An unknown `kid` triggers at most one refresh per **30 s cooldown** window,
+  then returns 401.
+* Outbound calls have a **5 s timeout**. During an outage cached keys work for a
+  bounded stale period of **3600 s measured from the last successful fetch**,
+  so an API idle past that bound has no stale grace and returns 503; with no
+  usable keys the API returns 503.
+* Discovery documents are validated before caching (a dict with a string
+  `jwks_uri`), and JWKS entries are limited to RSA signing keys (`use` absent or
+  `sig`, `alg` absent or `RS256`) that PyJWT can build; unusable entries are
+  ignored and a JWKS with no usable keys is treated as unavailable.
 * Validation uses **PyJWT** (`pyjwt[crypto]`), replacing python-jose:
-  `jwt.decode` is called with `algorithms=["RS256"]` and
-  `options={"require": ["exp", "iss", "aud", "sub"]}`, and the `kid`
-  header is required. The metadata cache is our own per-authority cache rather
-  than `PyJWKClient` so the bounded stale fallback and refresh throttle can use
-  the same timestamps.
+  `jwt.decode` is called with `algorithms=["RS256"]`,
+  `options={"require": ["exp", "iss", "aud", "sub"]}`, a required `kid` header
+  and a 30 s `leeway` so an IdP clock slightly ahead does not reject a fresh
+  token. The metadata cache is our own per-authority cache rather than
+  `PyJWKClient`: `PyJWKClient` has no bounded stale fallback, and the refresh
+  cooldown, outage throttle and single-flight fetch must cover both the
+  discovery document and the JWKS.
 * `at_hash` is not checked. The API receives only the `id_token`: `at_hash` can
   only be checked against an access token, which the API never receives
   (`oidc-client-ts` 3.5.0 does not check it either), and PyJWT does not verify
   `at_hash`; python-jose raised when an `id_token` carried an `at_hash` claim
   unless told not to.
-* Validation must produce an **HTTP 401 before the resolvers run**. Today an
-  invalid token becomes an HTTP 200 GraphQL error because validation happens
-  inside the resolver context.
+* Validation produces an **HTTP 401 before the resolvers run**; previously an
+  invalid token became an HTTP 200 GraphQL error because validation happened
+  inside the resolver context. This applies to every `/graphql` request,
+  including GraphiQL's `GET /graphql`, when a provider is configured.
 
 Rejected: fetching discovery and JWKS per request; a TTL cache without a
 refresh cooldown; relying on the JWT library's default algorithm selection.

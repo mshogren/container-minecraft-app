@@ -2,12 +2,13 @@ from functools import cached_property
 from pathlib import Path
 from typing import Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from strawberry.fastapi import BaseContext, GraphQLRouter
+from starlette.requests import HTTPConnection
 
 from cma.auth import AuthError, get_payload, get_token
 from cma.schema import schema
@@ -33,7 +34,7 @@ class CustomContext(BaseContext):
             self.user)
 
 
-def custom_context_dependency(request: Request) -> CustomContext:
+def custom_context_dependency(request: HTTPConnection) -> CustomContext:
     settings = Settings()
     if not settings.authority:
         return CustomContext()
