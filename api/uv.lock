@@ -320,7 +320,7 @@ requires-dist = [
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "pydantic-settings", specifier = "==2.16.4" },
     { name = "python-jose", extras = ["cryptography"], specifier = "==3.5.0" },
-    { name = "strawberry-graphql", extras = ["cli", "fastapi"], specifier = "==0.351.0" },
+    { name = "strawberry-graphql", extras = ["cli", "fastapi"], specifier = "==0.351.2" },
     { name = "uvicorn", extras = ["standard"], specifier = "==0.58.0" },
 ]
 
@@ -1233,7 +1233,7 @@ wheels = [
 
 [[package]]
 name = "strawberry-graphql"
-version = "0.351.0"
+version = "0.351.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cross-web" },
@@ -1242,9 +1242,9 @@ dependencies = [
     { name = "python-dateutil" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/dd/f4/b241ddd632ef0aa73907da9d61fc145898a8b812972d7a9630934496f9d7/strawberry_graphql-0.351.0.tar.gz", hash = "sha256:dd49a44a550dde69879840c8cc20ebdad22ebb6c6707993e30f5a9dd75f9190d", size = 307591, upload-time = "2026-12-31T18:24:30.884Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c6/fe/e7348ad22c106511ff5dc65da6371030d2169718dd47d3b29dcf5c4e9947/strawberry_graphql-0.351.2.tar.gz", hash = "sha256:50ed5c539246f2135ea3b99e1cdff23c06ddc196ebed8f016b601c5eec32a78e", size = 308096, upload-time = "2027-01-01T23:00:34.874Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2d/cd/25701c9b98ef776fa0c2ddd30f9445cd56574c8fb647ae2c45a9ad7c6a41/strawberry_graphql-0.351.0-py3-none-any.whl", hash = "sha256:295bedeb7f28835ea4d8390b3aa17a11e89290d6f20354a78c4dbd1b8e078111", size = 420950, upload-time = "2026-12-31T18:24:28.779Z" },
+    { url = "https://files.pythonhosted.org/packages/b9/24/d6291494b2214830141920d8ddd1c9b7bcb137361df7396ecaa553784f9a/strawberry_graphql-0.351.2-py3-none-any.whl", hash = "sha256:6b581624051e22489858ddf6fac797ffe5ef6c7c81a83963bb5fe0f188540b79", size = 421466, upload-time = "2027-01-01T23:00:31.728Z" },
 ]
 
 [package.optional-dependencies]
