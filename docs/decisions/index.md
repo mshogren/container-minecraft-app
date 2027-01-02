@@ -34,6 +34,7 @@ This log lists the architectural decisions for container-minecraft-app.
 * [ADR-0027](0027-use-coverage-and-mutation-testing.md) - Use coverage and mutation testing across both layers
 * [ADR-0028](0028-use-react-oidc-context-for-client-side-auth.md) - Use react-oidc-context for client-side authentication
 * [ADR-0029](0029-use-a-checked-in-graphql-schema-and-operation-linting.md) - Use a checked-in GraphQL schema with drift check and operation linting
+* [ADR-0030](0030-harden-the-stateless-oidc-spa-and-api.md) - Harden the stateless OIDC SPA and API
 
 <!-- adrlogstop -->
 

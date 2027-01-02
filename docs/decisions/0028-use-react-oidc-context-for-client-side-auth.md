@@ -45,7 +45,7 @@ Chosen option: "react-oidc-context", because
 * No provider-specific conveniences: MSAL's silent SSO with an existing Microsoft session and its Graph helpers, Auth0's actions and universal-login helpers.
 * The app renders nothing until the config endpoint answers, since `AuthProviderWithNavigate` waits for it. That is a start-up dependency on the endpoint by design.
 * Sign-in is a full redirect rather than a popup, so routing state has to be round-tripped (`state`, `hasAuthParams()`).
-* The runtime configuration carries an optional `client_secret`. A browser cannot keep a secret, so for a public SPA client the provider should use PKCE and no secret; the field exists for providers that insist on one, and should be treated as configuration, not as a protected value.
+* The runtime configuration carries an optional `client_secret`. A browser cannot keep a secret, so for a public SPA client the provider should use PKCE and no secret; the field exists for providers that insist on one, and should be treated as configuration, not as a protected value. [ADR-0030](0030-harden-the-stateless-oidc-spa-and-api.md) narrows this: public clients use PKCE with no secret, and the field is kept only as the documented exception for Google.
 * The `id_token` is used as the bearer token. That works because the API validates it as an OIDC token; an API that wanted an `access_token` with scopes would need a change on both sides.
 
 ## Links
