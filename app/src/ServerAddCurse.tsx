@@ -16,7 +16,8 @@ import type {
   ModpacksQueryVariables,
 } from './gql/graphql';
 import { ServerTypeDropdown } from './ServerAdd';
-import { InfiniteListbox, ServerNameInput } from './utils';
+import { ServerNameInput } from './ServerNameInput';
+import { InfiniteListbox } from './utils';
 
 type ModpackData = ModpacksQuery['modpacks'][number];
 
