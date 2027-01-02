@@ -69,7 +69,8 @@ research note.
 
 * Provider portability: Auth0, Entra ID, Google, Keycloak/Authelia, or no
   provider, with no provider-specific code paths.
-* Keep the deployment shape: a static SPA (built by Vite, CSS inlined, JavaScript under /assets) plus a stateless API.
+* Keep the deployment shape: a static SPA (built by Vite, CSS inlined,
+  JavaScript under `/assets/`) plus a stateless API.
 * Reject invalid tokens cleanly and keep the API working through an IdP outage.
 * Make every authorization rule explicit and tested.
 * Do not publish credentials that buy nothing.
@@ -193,11 +194,11 @@ Decided by Bazeia on 2027-01-02.
   `client_secret` (Authelia requires it to be blank), `token_endpoint_auth_method`
   defaults to `none`, and `require_pkce: true` with
   `pkce_challenge_method: S256`.
-* Authelia compatibility notes measured on 2026-12-30 (to be handled in
-  Stories 1 and 4): Authelia sends `aud` as a list while the API's user model
+* Authelia compatibility notes checked on 2026-12-30 from its documentation,
+  source and configuration (to be handled in Stories 1 and 4): Authelia sends `aud` as a list while the API's user model
   expects a string; its default `id_token` omits `name`, which the API requires
-  (add a `claims_policies` entry with `id_token: [name]` for the client, as the
-  Grafana client has, or make `name` optional); and the SPA's token-endpoint
+  (add a `claims_policies` entry with `id_token: [name]` for the client, or make
+  `name` optional); and the SPA's token-endpoint
   CORS request needs the token endpoint listed under
   `identity_providers.oidc.cors.endpoints` in Authelia's configuration.
 
@@ -251,6 +252,18 @@ Bazeia's decisions (2027-01-02):
 Authentication is enforced at context level for **every** GraphQL operation
 when a provider is configured; the unused `IsPermitted` permission is removed.
 
+Owner identity is stored with the server: on Docker as labels (arbitrary
+strings), and on Kubernetes as **annotations** (`container-minecraft-app.owner.*`),
+because Kubernetes label values are limited to 63 characters of letters,
+digits, `-`, `_` and `.` — an issuer URL or a name with a space is not a valid
+label value. Today `kube_server.add_server` writes those values as labels, so
+authenticated creation on Kubernetes fails validation with any provider.
+
+Consequence to accept: a server without owner metadata cannot be started or
+stopped once authentication is on, and the app has no way to add owner
+metadata to an existing server. On Kubernetes an administrator can annotate
+it by hand; a Docker container's labels cannot be changed after creation.
+
 ### Sign-in eligibility
 
 Any user the OIDC provider authenticates may use CMA, including creating
@@ -258,29 +271,6 @@ servers. CMA keeps no user or tenant allowlist. Limiting who may sign in is the
 IdP's job — for example an Authelia authorization policy or an allowed group.
 Audience validation checks that a token was issued for this app, not which
 people may sign in.
-
-## Provider matrix
-
-"Verified" means checked against the repository or the provider's published
-configuration reference for the version in use. "Assumed" entries come from
-the providers' documentation and must be confirmed before a deployment relies
-on them. No provider has been exercised end-to-end through CMA yet.
-
-| Provider | Public client (no secret) | API-audience access token | Logout (`end_session_endpoint`) | Endpoint origins | Status |
-|---|---|---|---|---|---|
-| **Authelia 4.39.28** (homelab) | Yes: `public: true` (blank secret), `token_endpoint_auth_method: none`, `require_pkce: true` / S256 | Not relied on (assumed) | **No**: RP-initiated logout is not implemented in 4.39.28 and discovery omits the field (verified) | Assumed single issuer origin | Public-client support verified from Authelia's configuration reference; logout verified absent; end-to-end sign-in gated on Story 4 (#3409) |
-| **Auth0** | Assumed yes (Single Page Application type) | Assumed yes (API identifier audience) | Assumed yes | Assumed tenant and Auth0 origins | Assumed |
-| **Microsoft Entra ID** | Assumed yes (Single-page application platform) | Assumed yes (`access_as_user`, API app audience) | Assumed yes | Assumed `login.microsoftonline.com` and related origins | Assumed |
-| **Google** | **No** for a Web application client: `client_secret` required even with PKCE; secret-less flows are native/GIS (assumed) | Effectively no: access tokens are for Google's APIs (assumed) | **No**: the discovery document has no `end_session_endpoint` (verified 2027-01-02) | Assumed `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com` | Logout verified absent; the reason for the `client_secret` exception |
-| **Keycloak** | Assumed yes (public client) | Assumed yes (audience mapper) | Assumed yes | Assumed issuer origin | Assumed |
-
-### Observed results of secretless sign-in
-
-Not yet observed. Signing in through CMA against an Authelia public client
-without `client_secret` is the acceptance criterion of Story 4 (#3409); its PR
-records the result and this table is updated from it. Until then, the Authelia
-row rests on the provider's configuration reference, not on a completed
-sign-in.
 
 ### Positive Consequences
 
@@ -306,6 +296,29 @@ sign-in.
   need a BFF or provider-specific handling.
 * A BFF decision later will change the deployment shape and supersede this
   record.
+
+## Provider matrix
+
+"Verified" means checked against the repository or the provider's published
+configuration reference for the version in use. "Assumed" entries come from
+the providers' documentation and must be confirmed before a deployment relies
+on them. No provider has been exercised end-to-end through CMA yet.
+
+| Provider | Public client (no secret) | API-audience access token | Logout (`end_session_endpoint`) | Endpoint origins | Status |
+|---|---|---|---|---|---|
+| **Authelia 4.39.28** (homelab) | Yes: `public: true` (blank secret), `token_endpoint_auth_method: none`, `require_pkce: true` / S256 | Not relied on (assumed) | **No**: RP-initiated logout is not implemented in 4.39.28 and discovery omits the field (verified) | Assumed single issuer origin | Public-client support verified from Authelia's configuration reference; logout verified absent; end-to-end sign-in gated on Story 4 (#3409) |
+| **Auth0** | Assumed yes (Single Page Application type) | Assumed yes (API identifier audience) | Assumed yes | Assumed tenant and Auth0 origins | Assumed |
+| **Microsoft Entra ID** | Assumed yes (Single-page application platform) | Assumed yes (`access_as_user`, API app audience) | Assumed yes | Assumed `login.microsoftonline.com` and related origins | Assumed |
+| **Google** | **No** for a Web application client: `client_secret` required even with PKCE; secret-less flows are native/GIS (assumed) | Effectively no: access tokens are for Google's APIs (assumed) | **No**: the discovery document has no `end_session_endpoint` (verified 2027-01-02) | Assumed `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com` | Logout verified absent; the reason for the `client_secret` exception |
+| **Keycloak** | Assumed yes (public client) | Assumed yes (audience mapper) | Assumed yes | Assumed issuer origin | Assumed |
+
+### Observed results of secretless sign-in
+
+Not yet observed. Signing in through CMA against an Authelia public client
+without `client_secret` is the acceptance criterion of Story 4 (#3409); its PR
+records the result and this table is updated from it. Until then, the Authelia
+row rests on the provider's configuration reference, not on a completed
+sign-in.
 
 ## Residual risks
 
