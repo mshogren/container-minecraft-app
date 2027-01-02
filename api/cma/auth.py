@@ -72,7 +72,7 @@ def get_payload(token: str, authority: str, audience: str) -> Any:
     unverified_header = jwt.get_unverified_header(token)
     key = select_key(keys, unverified_header["kid"])
     try:
-        return jwt.decode(
+        payload = jwt.decode(
             token,
             key,
             audience=audience,
@@ -96,6 +96,11 @@ def get_payload(token: str, authority: str, audience: str) -> Any:
                         "description":
                             "Unable to parse authentication"
                             " token."}, 401) from ex
+    if isinstance(payload.get("aud"), list):
+        payload["aud"] = audience
+    if not isinstance(payload.get("name"), str):
+        payload["name"] = ""
+    return payload
 
 
 class IsPermitted(strawberry.BasePermission):
