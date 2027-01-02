@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 
 @strawberry.enum(
-    name="TypeEnum",
+    name="Type",
     description="An enumeration of the possible Minecraft game types")
 class TypeEnum(Enum):
     CURSEFORGE = strawberry.enum_value(
@@ -33,7 +33,7 @@ class TypeEnum(Enum):
 
 
 @strawberry.enum(
-    name="StatusEnum",
+    name="Status",
     description="An enumeration of the possible server statuses")
 class StatusEnum(Enum):
     AVAILABLE = strawberry.enum_value(

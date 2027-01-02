@@ -108,9 +108,7 @@ export default defineConfig([
     rules: {
       ...graphqlPlugin.configs['flat/schema-recommended'].rules,
       'prettier/prettier': 'off',
-      '@graphql-eslint/naming-convention': 'off',
       '@graphql-eslint/strict-id-in-types': 'off',
-      '@graphql-eslint/no-typename-prefix': 'off',
     },
   },
 ]);
