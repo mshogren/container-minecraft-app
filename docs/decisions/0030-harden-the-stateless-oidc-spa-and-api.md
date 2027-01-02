@@ -130,7 +130,7 @@ There is no inline script to hash.
 
 | Option | Verdict |
 |---|---|
-| **(a) Ownership policy now** | **Chosen**: an owner label on the server, matched by `iss` + `sub`; no permission model needed |
+| **(a) Ownership policy now** | **Chosen**: owner metadata on the server (annotation on Kubernetes, label on Docker), matched by `iss` + `sub`; no permission model needed |
 | **(b) Scopes and roles now** | Rejected: needs a separate permission design; `id_token` has no API scopes anyway |
 
 ## Decision Outcome
@@ -195,11 +195,11 @@ Decided by Bazeia on 2027-01-02.
   defaults to `none`, and `require_pkce: true` with
   `pkce_challenge_method: S256`.
 * Authelia compatibility notes checked on 2026-12-30 from its documentation,
-  source and configuration (to be handled in Stories 1 and 4): Authelia sends `aud` as a list while the API's user model
-  expects a string; its default `id_token` omits `name`, which the API requires
-  (add a `claims_policies` entry with `id_token: [name]` for the client, or make
-  `name` optional); and the SPA's token-endpoint
-  CORS request needs the token endpoint listed under
+  source and configuration (to be handled in Stories 1 and 4): Authelia sends
+  `aud` as a list while the API's user model expects a string; its default
+  `id_token` omits `name`, which the API requires (add a `claims_policies` entry
+  with `id_token: [name]` for the client, or make `name` optional); and the
+  SPA's token-endpoint CORS request needs the token endpoint listed under
   `identity_providers.oidc.cors.endpoints` in Authelia's configuration.
 
 ### Sign-out and post-login navigation
