@@ -109,14 +109,13 @@ The schema file itself is linted with the shared `flat/schema-recommended`
 preset (20 rules) in a `api/schema.graphql` block in `app/eslint.config.js`,
 run from the repo root as `npm run lint:schema` and in the `test-app` CI job.
 That block excludes the schema file from the app's `**/*.graphql` operations
-block and turns `prettier/prettier` off for it. Three schema rules are turned
-off because their findings on the existing api schema would need breaking API
-renames: `strict-id-in-types` (`Image`, `Port`, `ServerError`, `ServerSuccess`
-and `Volume` are value objects without an `id`), `no-typename-prefix` (field
-`Port.port`) and `naming-convention` (`StatusEnum`, `TypeEnum`). The remaining
-17 rules, including `require-description` and `no-unreachable-types`, pass on
-the existing schema. Follow-up bug #3388 tracks fixing these schema names and
-removing the three overrides.
+block and turns `prettier/prettier` off for it. One schema rule remains
+turned off: `strict-id-in-types` (`Image`, `Port`, `ServerError`, `ServerSuccess`
+and `Volume` are value objects without an `id`). #3388 resolved the other two:
+`naming-convention` by renaming the GraphQL enums `StatusEnum`/`TypeEnum` to
+`Status`/`Type`, and `no-typename-prefix` by renaming `Port.port` to
+`Port.containerPort`. The remaining 19 rules, including `require-description`
+and `no-unreachable-types`, pass on the existing schema.
 
 ### Generated response types (implemented in Story #3382)
 
@@ -179,9 +178,10 @@ Implemented in this change (Story #3380):
   the `naming-convention` override that was initially needed was removed in
   #3389 after renaming the four `Get*` operations.
 * `app/eslint.config.js` also has an `api/schema.graphql` block that spreads
-  `graphqlPlugin.configs['flat/schema-recommended'].rules`, with
-  `naming-convention`, `strict-id-in-types` and `no-typename-prefix` turned
-  off (and `prettier/prettier` off for that file). Root script
+  `graphqlPlugin.configs['flat/schema-recommended'].rules`; initially
+  `naming-convention`, `strict-id-in-types` and `no-typename-prefix` were
+  turned off (and `prettier/prettier` off for that file). #3388 removed the
+  first and third overrides, leaving only `strict-id-in-types` off. Root script
   `npm run lint:schema` runs ESLint from the repo root with that config, and
   the `test-app` job calls that script after `npm run lint -w app`.
 * Operation names were left unchanged at this point (`GetServers`,
@@ -233,7 +233,8 @@ Implemented in Story #3383:
   `AddVanillaServerInput`, `AddCurseforgeServerInput` and `ServerIdInput` alias
   the generated `...MutationVariables` types.
 * `ServerType` and `ServerStatus` re-export the generated `TypeEnum` and
-  `StatusEnum` const objects from `./gql/graphql`; this adds the six server
+  `StatusEnum` const objects from `./gql/graphql` (renamed to `Type`/`Status`
+  in #3388); this adds the six server
   types from #3355 (Folia, Neoforge, Paper, Purpur, Quilt, Spigot) so
   `ServerDetails` labels all 10 types instead of rendering blank for them.
 * Occurrences of the generated `DateTime` strings are converted at the call
@@ -277,8 +278,9 @@ Implemented in #3389:
   the three query modules import the new type names.
 * Removed `@graphql-eslint/naming-convention: 'off'` from the operations
   `**/*.graphql` block in `app/eslint.config.js`; the `api/schema.graphql`
-  block's override stays (tracked in #3388). All 32 `operations-recommended`
-  rules are active and `npm run lint -w app` and `npm run lint:schema` pass.
+  block's override was resolved separately in #3388. All 32
+  `operations-recommended` rules are active and `npm run lint -w app` and
+  `npm run lint:schema` pass.
 * Planted `query GetBad { versions }` in a temporary `.tsx` file makes
   `npm run lint -w app` exit 1 with `Query "GetBad" should not have "Get"
   prefix` (`@graphql-eslint/naming-convention`); removed after the proof.
@@ -303,7 +305,8 @@ Implemented in #3384 (option B):
   query modules were deleted: `ServerQueries.tsx`, `ModpackQueries.tsx` and
   `VersionQueries.tsx`. What remained was moved to where it is used:
   `ServerStatus`/`ServerType` are imported as `StatusEnum`/`TypeEnum` aliases
-  from `./gql/graphql` in `Servers.tsx` and `ServerDetails.tsx`, `ModpackData`
+  from `./gql/graphql` in `Servers.tsx` and `ServerDetails.tsx` (renamed to
+  `Status`/`Type` in #3388), `ModpackData`
   lives in `ServerAddCurse.tsx`, `ServerError` is derived in
   `GraphQLComponents.tsx`, and the mutation data/variable aliases are the
   generated `...Mutation`/`...MutationVariables` types imported directly by
@@ -334,6 +337,36 @@ Implemented in #3384 (option B):
   (72.28%: ServerAddCurse 57/84, ServerAddVanilla 29/47, ServerDetails 35/53,
   Servers 10/13, GraphQLComponents 62/70; the three query modules are deleted),
   above the 60% gate.
+
+Implemented in #3388:
+
+Renaming the schema types/fields is a breaking API change; the app is the only
+consumer and is updated in the same change.
+
+* `api/cma/server/model.py` changes the Strawberry enum names `TypeEnum` ->
+  `Type` and `StatusEnum` -> `Status` (Python class names and the unrelated
+  pydantic `TypeEnum` in `version/model.py` are unchanged).
+  `api/cma/server/port.py` exposes the field as `containerPort` (the Python
+  attribute stays `port`, descriptions kept); its declaration was moved ahead
+  of `hostPort` so `graphql-schema-linter`'s `type-fields-sorted-alphabetically`
+  rule passes.
+* `app/src/ServerQueries.graphql` selects `hostPort containerPort` in both
+  port selections; `Servers.tsx` imports `Status as ServerStatus`, and
+  `ServerDetails.tsx` imports `Status as ServerStatus` and `Type as ServerType`.
+* `api/export-schema.sh` regenerated `api/schema.graphql` (Port field rename and
+  reorder, Status/Type enum renames; 4 changed hunks, no other formatting) and
+  `npm run codegen -w app` regenerated `app/src/gql/gql.ts` and `graphql.ts`
+  (`Status`/`Type` consts and `containerPort`); both regenerations are
+  idempotent. `api/lint-schema.sh` reports 0 errors.
+* `app/eslint.config.js` `api/schema.graphql` block now turns off only
+  `strict-id-in-types` (plus `prettier/prettier`); `naming-convention` and
+  `no-typename-prefix` overrides were removed and `npm run lint:schema` exits
+  0.
+* Measured: api `uv run pytest -q` 74 passed, 2 skipped; app 91/91 tests pass;
+  coverage 94.33% statements (300/318) and 95.34% lines (287/301);
+  `npm run lint -w app` and `npm run build -w app` (21.69 s) pass; fresh scoped
+  Stryker on the changed mutable app files scored 45/66 detected (68.18%:
+  Servers 10/13, ServerDetails 35/53), above the 60% gate.
 
 ### Measured evidence (2026-12-09, repeated on this branch)
 
@@ -387,19 +420,22 @@ Implemented in #3384 (option B):
   rules active after #3389 removed the `naming-convention` override) has 0
   findings on `npm run lint -w app`, and the planted `scalar-leafs` query still
   fails lint. On the existing
-  `api/schema.graphql`, `flat/schema-recommended` alone reports 8 errors from
-  the three disabled rules (`strict-id-in-types` on `Image`, `Port`,
+  `api/schema.graphql`, `flat/schema-recommended` alone reported 8 errors from
+  the three then-disabled rules (`strict-id-in-types` on `Image`, `Port`,
   `ServerError`, `ServerSuccess`, `Volume`; `no-typename-prefix` on
-  `Port.port`; `naming-convention` on `StatusEnum`, `TypeEnum`); with those
-  off, `npm run lint:schema` exits 0. Adding an undocumented, unreachable
+  `Port.port`; `naming-convention` on `StatusEnum`, `TypeEnum`); #3388 removed
+  the `no-typename-prefix` and `naming-convention` findings by renaming, leaving
+  only `strict-id-in-types` off, and `npm run lint:schema` exits 0. Adding an
+  undocumented, unreachable
   `type ZzProbe { x: String }` to the schema makes `npm run lint:schema` exit 1
   with `@graphql-eslint/no-unreachable-types`.
 * **Codegen on this branch:** with `@graphql-codegen/cli` 8.0.1 and
   `@graphql-codegen/client-preset` 7.0.1, `npm run codegen -w app` exits 0 in
   1.79 s and writes 4 files / 291 lines to `app/src/gql/`. Output checks:
   `DateTime` maps to `string` (`created`/`started`), `hostPort` is
-  `number | null`, `thumbnailUrl` is `string | null`, `StatusEnum` and
-  `TypeEnum` are `as const` objects with `Curseforge`/`Available` keys, and the
+  `number | null`, `thumbnailUrl` is `string | null`, `Status` and `Type`
+  (formerly `StatusEnum`/`TypeEnum`) are `as const` objects with
+  `Curseforge`/`Available` keys, and the
   `gql()` overloads are keyed on the literal operation text. Regenerating leaves
   the working tree unchanged (SHA-256 of all four files identical); `tsc` and
   `npm run build -w app` pass with the generated files included but unimported
@@ -441,8 +477,9 @@ Bad, because
   graphql-eslint's `flat/schema-recommended` on `api/schema.graphql`, and
   graphql-eslint's `flat/operations-recommended` on the app's `.graphql`
   operations.
-  The schema pass turns three rules off to fit the existing api schema, and
-  overlaps `graphql-schema-linter` on some style checks.
+  The schema pass turns only `strict-id-in-types` off (plus `prettier/prettier`
+  for the file) to fit the existing api schema, and overlaps
+  `graphql-schema-linter` on some style checks.
 * The build's `vite-plugin-checker` and the `npm run lint` command each load
   the schema in their own process (no second schema parse within a process,
   but the two commands do not share one).

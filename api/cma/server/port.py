@@ -17,12 +17,12 @@ def parse_host_ports(host_ports) -> Optional[int]:
     description="A port published by a Minecraft server container")
 class Port:
     # pylint: disable=too-few-public-methods
+    port: str = strawberry.field(
+        name="containerPort",
+        description="The port exposed by a Minecraft server container")
     host_port: Optional[int] = strawberry.field(
         name="hostPort",
         description="The port on the host an exposed port is mapped to")
-    port: str = strawberry.field(
-        name="port",
-        description="The port exposed by a Minecraft server container")
 
     def __init__(self, port: str, host_ports):
         self.port = port

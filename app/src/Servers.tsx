@@ -2,7 +2,7 @@ import { Routes, Route, Outlet, Link } from 'react-router-dom';
 import { useAuth } from 'react-oidc-context';
 import { useQuery } from 'urql';
 import { GraphQLComponent } from './GraphQLComponents';
-import { ServersDocument, StatusEnum as ServerStatus } from './gql/graphql';
+import { ServersDocument, Status as ServerStatus } from './gql/graphql';
 import type { ServersQuery, ServersQueryVariables } from './gql/graphql';
 import ServerAdd from './ServerAdd';
 import ServerAddCurse from './ServerAddCurse';

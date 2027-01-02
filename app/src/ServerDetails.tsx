@@ -5,9 +5,9 @@ import { EmptyMutationState, GraphQLComponent } from './GraphQLComponents';
 import {
   ServerByIdDocument,
   StartServerDocument,
-  StatusEnum as ServerStatus,
+  Status as ServerStatus,
   StopServerDocument,
-  TypeEnum as ServerType,
+  Type as ServerType,
 } from './gql/graphql';
 import type {
   ServerByIdQuery,

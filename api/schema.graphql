@@ -93,11 +93,11 @@ type Mutation {
 
 """A port published by a Minecraft server container"""
 type Port {
+  """The port exposed by a Minecraft server container"""
+  containerPort: String!
+
   """The port on the host an exposed port is mapped to"""
   hostPort: Int
-
-  """The port exposed by a Minecraft server container"""
-  port: String!
 }
 
 """The collection of possible queries"""
@@ -157,10 +157,10 @@ type Server {
   started: DateTime!
 
   """The status of the server container"""
-  status: StatusEnum!
+  status: Status!
 
   """The type of Minecraft game the the server container is running"""
-  type: TypeEnum!
+  type: Type!
 
   """A collection of volumes bound to the server container"""
   volumes: [Volume!]!
@@ -186,7 +186,7 @@ type ServerSuccess {
 }
 
 """An enumeration of the possible server statuses"""
-enum StatusEnum {
+enum Status {
   """An available server"""
   AVAILABLE
 
@@ -195,7 +195,7 @@ enum StatusEnum {
 }
 
 """An enumeration of the possible Minecraft game types"""
-enum TypeEnum {
+enum Type {
   """A Minecraft game running with a CurseForge Modpack"""
   CURSEFORGE
 
