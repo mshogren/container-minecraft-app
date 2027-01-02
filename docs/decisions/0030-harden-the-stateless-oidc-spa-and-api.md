@@ -158,10 +158,17 @@ The behaviour changes are implemented and tested in separate stories of epic
   returns 401.
 * Outbound calls have timeouts. During an outage cached keys work for a bounded
   stale period; with no usable keys the API returns 503.
-* `verify_at_hash: False` is retained. The API receives only the `id_token`:
-  `at_hash` can only be checked against an access token, which the API never
-  receives (`oidc-client-ts` 3.5.0 does not check it either). With the
-  default on, python-jose raises when an `id_token` carries an `at_hash` claim.
+* Validation uses **PyJWT** (`pyjwt[crypto]`), replacing python-jose:
+  `jwt.decode` is called with `algorithms=["RS256"]` and
+  `options={"require": ["exp", "iss", "aud", "sub"]}`, and the `kid`
+  header is required. The metadata cache is our own per-authority cache rather
+  than `PyJWKClient` so the bounded stale fallback and refresh throttle can use
+  the same timestamps.
+* `at_hash` is not checked. The API receives only the `id_token`: `at_hash` can
+  only be checked against an access token, which the API never receives
+  (`oidc-client-ts` 3.5.0 does not check it either), and PyJWT does not verify
+  `at_hash`; python-jose raised when an `id_token` carried an `at_hash` claim
+  unless told not to.
 * Validation must produce an **HTTP 401 before the resolvers run**. Today an
   invalid token becomes an HTTP 200 GraphQL error because validation happens
   inside the resolver context.
@@ -329,8 +336,11 @@ sign-in.
   changing the existing registration.
 * Stale keys delay recognition of a revoked signing key; keep the stale period
   short.
-* SPA behaviour on a 401 after token expiry is not yet established; check it
-  during Story 1.
+* SPA behaviour on a 401 after token expiry was checked in Story 1 (#3406):
+  urql turns the non-2xx JSON response into a `CombinedError` (`Unauthorized`
+  or `No Content`, depending on the server status text), and the existing
+  `GraphQLComponent` renders its error view with an OK button; the app does not
+  automatically sign in again.
 * A report-only CSP without a collector appears only in browser consoles;
   rollout needs deliberate manual checks.
 * Tokens in `sessionStorage` can still be stolen by XSS; the CSP and short
