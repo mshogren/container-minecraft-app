@@ -8,8 +8,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from strawberry.fastapi import BaseContext, GraphQLRouter
+from starlette.requests import HTTPConnection
 
-from cma.auth import get_payload, get_token
+from cma.auth import AuthError, get_payload, get_token
 from cma.schema import schema
 from cma.server.docker_server import DockerServer
 from cma.server.kube_server import KubernetesServer
@@ -21,19 +22,29 @@ APP_PATH = Path("../app").resolve()
 
 class CustomContext(BaseContext):
     # pylint: disable=too-few-public-methods
+    def __init__(self, user: Optional[dict] = None):
+        super().__init__()
+        self.user = user
+
     @cached_property
     def server_helper(self):
-        user = None
-        if Settings().authority and self.request:
-            token = get_token(self.request.headers.get('Authorization', None))
-            user = get_payload(token, Settings().authority,
-                               Settings().client_id)
         is_kubernetes = bool(Settings().kubernetes_service_host)
-        return KubernetesServer(user) if is_kubernetes else DockerServer(user)
+        return KubernetesServer(
+            self.user) if is_kubernetes else DockerServer(
+            self.user)
 
 
-def custom_context_dependency() -> CustomContext:
-    return CustomContext()
+def custom_context_dependency(request: HTTPConnection) -> CustomContext:
+    settings = Settings()
+    if not settings.authority:
+        return CustomContext()
+    try:
+        token = get_token(request.headers.get("Authorization"))
+        user = get_payload(token, settings.authority, settings.client_id)
+    except AuthError as error:
+        raise HTTPException(status_code=error.status_code,
+                            detail=error.error) from error
+    return CustomContext(user)
 
 
 async def get_context(custom_context=Depends(custom_context_dependency)):

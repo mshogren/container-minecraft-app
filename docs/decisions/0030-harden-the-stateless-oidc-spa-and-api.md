@@ -152,19 +152,43 @@ The behaviour changes are implemented and tested in separate stories of epic
 * Missing, malformed, expired, wrongly signed, wrong-issuer or wrong-audience
   tokens return 401, as do tokens missing `kid`, `exp`, `iss`, `aud` or `sub`.
 * Setting `authority` without `client_id` fails at startup.
-* Discovery and JWKS are cached per authority with a TTL; repeated valid
-  requests make no further IdP calls.
-* An unknown `kid` triggers at most one refresh per cooldown window, then
-  returns 401.
-* Outbound calls have timeouts. During an outage cached keys work for a bounded
-  stale period; with no usable keys the API returns 503.
-* `verify_at_hash: False` is retained. The API receives only the `id_token`:
-  `at_hash` can only be checked against an access token, which the API never
-  receives (`oidc-client-ts` 3.5.0 does not check it either). With the
-  default on, python-jose raises when an `id_token` carries an `at_hash` claim.
-* Validation must produce an **HTTP 401 before the resolvers run**. Today an
-  invalid token becomes an HTTP 200 GraphQL error because validation happens
-  inside the resolver context.
+* Discovery and JWKS are cached per authority with a **300 s TTL**; repeated
+  valid requests make no further IdP calls. Concurrent requests on a cold or
+  expired entry share one fetch per authority (single-flight). Requests with
+  usable cached keys or discovery are served without waiting for an in-flight
+  refresh; a cold cache or an entry past the stale bound waits for the fetch. A
+  failed fetch is retried at most once per **30 s cooldown**.
+* An unknown `kid` triggers at most one refresh per **30 s cooldown** window,
+  then returns 401.
+* Outbound calls have a **5 s socket timeout** (per socket read, not a bound on
+  the whole fetch, so a provider trickling bytes can still hold a fetch open).
+  During an outage cached keys work for a bounded stale period of **3600 s
+  measured from the last successful fetch**, so an API idle past that bound has
+  no stale grace and returns 503; with no usable keys the API returns 503.
+* Discovery documents are validated before caching (a dict with a string
+  `jwks_uri`), and JWKS entries are limited to RSA signing keys (`use` absent or
+  `sig`, `alg` absent or `RS256`) that PyJWT can build; unusable entries are
+  ignored and a JWKS with no usable keys is treated as unavailable.
+* Validation uses **PyJWT** (`pyjwt[crypto]`), replacing python-jose:
+  `jwt.decode` is called with `algorithms=["RS256"]`,
+  `options={"require": ["exp", "iss", "aud", "sub"]}`, a required `kid` header
+  and a 30 s `leeway` applied in both directions: a token expired up to 30 s
+  ago is accepted, and a provider clock up to 30 s ahead is tolerated. The
+  metadata cache is our own per-authority cache rather than
+  `PyJWKClient`: `PyJWKClient` has no bounded stale fallback, and the refresh
+  cooldown, outage throttle and single-flight fetch must cover both the
+  discovery document and the JWKS.
+* `at_hash` is not checked. The API receives only the `id_token`: `at_hash` can
+  only be checked against an access token, which the API never receives
+  (`oidc-client-ts` 3.5.0 does not check it either), and PyJWT does not verify
+  `at_hash`; python-jose raised when an `id_token` carried an `at_hash` claim
+  unless told not to.
+* Validation produces an **HTTP 401 before the resolvers run**; previously an
+  invalid token became an HTTP 200 GraphQL error because validation happened
+  inside the resolver context. This applies to every `/graphql` request,
+  including GraphiQL's `GET /graphql`, when a provider is configured. WebSocket
+  connections authenticate during the connect handshake and the token is not
+  re-checked for individual messages on the open connection.
 
 Rejected: fetching discovery and JWKS per request; a TTL cache without a
 refresh cooldown; relying on the JWT library's default algorithm selection.
@@ -329,8 +353,11 @@ sign-in.
   changing the existing registration.
 * Stale keys delay recognition of a revoked signing key; keep the stale period
   short.
-* SPA behaviour on a 401 after token expiry is not yet established; check it
-  during Story 1.
+* SPA behaviour on a 401 after token expiry was checked in Story 1 (#3406):
+  urql turns the non-2xx JSON response into a `CombinedError` (`Unauthorized`
+  or `No Content`, depending on the server status text), and the existing
+  `GraphQLComponent` renders its error view with an OK button; the app does not
+  automatically sign in again.
 * A report-only CSP without a collector appears only in browser consoles;
   rollout needs deliberate manual checks.
 * Tokens in `sessionStorage` can still be stolen by XSS; the CSP and short

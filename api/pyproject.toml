@@ -9,7 +9,7 @@ dependencies = [
     "packaging==26.4",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
-    "python-jose[cryptography]==3.5.0",
+    "pyjwt[crypto]==2.15.1",
     "strawberry-graphql[cli, fastapi]==0.351.0",
     "uvicorn[standard]==0.58.0",
 ]
