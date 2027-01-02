@@ -19,23 +19,32 @@ and `/config.js` is now built as JSON rather than by string concatenation
 be hardened without giving up provider portability (Auth0, Microsoft Entra ID,
 Google, Keycloak/Authelia, or no provider at all)?
 
-This record settles that policy. The four policy questions below were answered
-by Bazeia on 2027-01-02; the evidence is measured from this repository at
-`main` (2026-12-09 and 2027-01-02). The record is self-contained and does not
-depend on an unmerged research note.
+This record settles that policy. The four open questions of epic #3371 were
+answered by Bazeia on 2027-01-02:
+
+| Question | Decision (Bazeia, 2027-01-02) |
+|---|---|
+| Which providers are deployed, and does any registration need `client_secret`? | Test mainly with Authelia (public client, no secret); document Google as the one exception and keep the optional `client_secret` for providers that require it; no BFF |
+| Should all signed-in users see every server, or only their own? | All signed-in users see every server; only the owner may start or stop one |
+| May anyone the provider authenticates use CMA, including creating servers? | Yes; limiting who may sign in is the IdP's job |
+| Who may start or stop servers without owner labels when authentication is on? | Nobody until they are labelled |
+
+The evidence is measured from this repository at `main` (2026-12-09 and
+2027-01-02). The record is self-contained and does not depend on an unmerged
+research note.
 
 ### Current state at 2027-01-02
 
 | Where | What it does today | Consequence |
 |---|---|---|
 | `api/main.py` `/config.js` | Returns `authority`, `client_id`, and `client_secret` when set, unauthenticated, as JSON (#3304) | A configured secret is readable by anyone who can reach the app |
-| `api/main.py` static route | Resolves the path, requires it inside the app root, mounts `StaticFiles` (#3307) | The traversal is closed |
-| `api/cma/auth.py` | Fetches discovery and JWKS on **every request**; `select_key` raises `StopIteration` for an unknown `kid` (500); `jwt.decode` has no explicit algorithm allowlist; `verify_at_hash: False` | Two outbound IdP calls per GraphQL call; an unknown `kid` is a 500 |
+| `api/main.py` static route | Resolves the path and returns 404 unless it is inside the app root; `StaticFiles` was already mounted (#3307 added the containment check) | The traversal is closed |
+| `api/cma/auth.py` | Fetches discovery and JWKS on **every request**; `select_key` raises `StopIteration` for an unknown `kid`; `jwt.decode` has no explicit algorithm allowlist; tokens missing `aud` or `exp` are not rejected; `verify_at_hash: False` | Two outbound IdP calls per request that resolves a server operation; an unknown `kid` becomes an HTTP 200 GraphQL error (`An unknown error occurred.`) because validation runs inside the context, not as HTTP rejection |
 | `api/main.py` `CustomContext` | Gets the user payload when `Settings().authority` is set; builds `KubernetesServer(user)` or `DockerServer(user)` | Queries that do not touch `server_helper` (`modpacks`, `modpack`, `versions`) are not authenticated |
 | `api/cma/auth.py` `IsPermitted` | Defined but not attached to any field or resolver | Dead code |
-| `api/cma/server/` | `add_server` writes `container-minecraft-app.owner.{name,iss,aud,sub}` labels; `start_server`/`stop_server` call `check_owner` (compares `iss`, `aud` and `sub`); `get_server`/`get_servers` do not check ownership | `aud` is part of identity; unlabelled servers have no defined behaviour |
+| `api/cma/server/` | `add_server` writes `container-minecraft-app.owner.{name,iss,aud,sub}` labels; `start_server`/`stop_server` call `check_owner` (compares `iss`, `aud` and `sub`); `get_server`/`get_servers` do not check ownership | `aud` is part of identity; an unlabelled server is rejected for a signed-in user (no labels match) and allowed when no user is present, with no stated policy |
 | `api/main.py` CORS | `allow_credentials=True` when `allowed_origin` is set | Unnecessary: authentication is a bearer header, not a cookie |
-| `app/src/main.tsx` | `response_type="code"`, PKCE on by default, `scope="openid email profile"`, sends `id_token` as bearer; `state` used for post-login navigation without validation | No refresh token; `state` is trusted |
+| `app/src/main.tsx` | `response_type="code"`, PKCE on by default, `scope="openid email profile"`, sends `id_token` as bearer; `state` used for post-login navigation without validation | No `offline_access` in scope, so refresh tokens only where the provider issues one anyway; `state` is trusted |
 | `app/src/App.tsx` | Sign-out calls `auth.removeUser()` only | The provider session survives |
 | `oidc-client-ts` 3.5.0 defaults | `userStore` is `sessionStorage`; `automaticSilentRenew` is on | Tokens are readable by any XSS |
 
@@ -48,9 +57,10 @@ depend on an unmerged research note.
    receives and nobody can revoke quietly.
 2. **XSS token theft.** Any XSS reads `sessionStorage` and takes an `id_token`
    the API accepts as a full credential until it expires.
-3. **Unscoped bearer tokens.** The API validates `aud == client_id`, so every
-   token issued to the SPA is accepted for every GraphQL operation; there are
-   no scopes.
+3. **Unscoped bearer tokens.** The API checks the signature and that `aud`
+   names the SPA client, so every token issued to the SPA is accepted for every
+   GraphQL operation; there are no scopes, and a token missing `aud` or `exp`
+   is not rejected today.
 4. **Surviving IdP sessions.** Closing the tab or calling `removeUser()` clears
    local state only; on a shared machine the provider session re-authenticates
    silently on the next visit.
@@ -59,7 +69,7 @@ depend on an unmerged research note.
 
 * Provider portability: Auth0, Entra ID, Google, Keycloak/Authelia, or no
   provider, with no provider-specific code paths.
-* Keep the deployment shape: a static single-file SPA plus a stateless API.
+* Keep the deployment shape: a static SPA (built by Vite, CSS inlined, JavaScript under /assets) plus a stateless API.
 * Reject invalid tokens cleanly and keep the API working through an IdP outage.
 * Make every authorization rule explicit and tested.
 * Do not publish credentials that buy nothing.
@@ -102,13 +112,18 @@ depend on an unmerged research note.
 | **(a) RP-initiated logout where advertised, honest local fallback elsewhere** | **Chosen** |
 | **(b) `removeUser()` only** | Rejected: the provider session re-authenticates silently |
 
-### CSP and the single-file build
+### CSP and the build output
+
+The current build uses `vite-plugin-singlefile` with `inlinePattern:
+['**/*.css']`: CSS is inlined in `index.html`, and the JavaScript is a hashed
+module script under `/assets/` (measured in a build of the current config).
+There is no inline script to hash.
 
 | Option | Verdict |
 |---|---|
-| **(a) Keep `vite-plugin-singlefile`, hash the one inline script** | **Chosen**: keeps the single-file design (ADR-0024, ADR-0018) and allows a strict `script-src` |
-| **(b) Drop `vite-plugin-singlefile` and serve hashed assets** | Rejected: reverses a stated design choice for no functional gain |
-| **(c) `script-src 'unsafe-inline'`** | Rejected: removes most of the XSS value |
+| **(a) Keep the current build, `script-src 'self'`** | **Chosen**: strict without `'unsafe-inline'`; a hash is added only if an inline script ever appears |
+| **(b) `script-src 'unsafe-inline'`** | Rejected: removes most of the XSS value |
+| **(c) Inline the script and hash it** | Rejected: no benefit over `'self'`; the current build does not inline it |
 
 ### Ownership versus scopes
 
@@ -121,7 +136,7 @@ depend on an unmerged research note.
 
 Chosen option: **harden the stateless OIDC SPA and API** — keep the SPA with
 `react-oidc-context`, the stateless API, `id_token` validation, `sessionStorage`,
-and the single-file build; record and enforce an ownership policy; verify
+and the current Vite build; record and enforce an ownership policy; verify
 public-client sign-in with Authelia; keep `client_secret` only as the
 documented Google exception; and add security headers and a switchable CSP.
 A BFF stays deferred.
@@ -142,8 +157,13 @@ The behaviour changes are implemented and tested in separate stories of epic
   returns 401.
 * Outbound calls have timeouts. During an outage cached keys work for a bounded
   stale period; with no usable keys the API returns 503.
-* `verify_at_hash: False` is retained: the code flow is verified by the client
-  library, which checks `at_hash` itself.
+* `verify_at_hash: False` is retained. The API receives only the `id_token`:
+  `at_hash` can only be checked against an access token, which the API never
+  receives (`oidc-client-ts` 3.5.0 does not check it either). With the
+  default on, python-jose raises when an `id_token` carries an `at_hash` claim.
+* Validation must produce an **HTTP 401 before the resolvers run**. Today an
+  invalid token becomes an HTTP 200 GraphQL error because validation happens
+  inside the resolver context.
 
 Rejected: fetching discovery and JWKS per request; a TTL cache without a
 refresh cooldown; relying on the JWT library's default algorithm selection.
@@ -159,6 +179,8 @@ refresh cooldown; relying on the JWT library's default algorithm selection.
 
 ### `client_secret` and the Google exception
 
+Decided by Bazeia on 2027-01-02.
+
 * Public clients need no secret: the SPA sends PKCE, which is on by default.
 * `client_secret` stays an optional setting in `Settings`, `/config.js` and the
   SPA, used only where a provider's token endpoint requires it. It is
@@ -170,8 +192,14 @@ refresh cooldown; relying on the JWT library's default algorithm selection.
 * Authelia public client (for the homelab tests): `public: true` with a blank
   `client_secret` (Authelia requires it to be blank), `token_endpoint_auth_method`
   defaults to `none`, and `require_pkce: true` with
-  `pkce_challenge_method: S256`. The client's other Authelia entries are
-  confidential (`client_secret_basic`) and stay that way.
+  `pkce_challenge_method: S256`.
+* Authelia compatibility notes measured on 2026-12-30 (to be handled in
+  Stories 1 and 4): Authelia sends `aud` as a list while the API's user model
+  expects a string; its default `id_token` omits `name`, which the API requires
+  (add a `claims_policies` entry with `id_token: [name]` for the client, as the
+  Grafana client has, or make `name` optional); and the SPA's token-endpoint
+  CORS request needs the token endpoint listed under
+  `identity_providers.oidc.cors.endpoints` in Authelia's configuration.
 
 ### Sign-out and post-login navigation
 
@@ -189,10 +217,11 @@ refresh cooldown; relying on the JWT library's default algorithm selection.
   `Referrer-Policy: no-referrer`.
 * CSP mode is configurable as off, report-only or enforce, defaulting to
   report-only.
-* `script-src` uses the hash of the inline script actually served, with no
-  `'unsafe-inline'`; a test fails if the hash and the served script differ.
-  `style-src` may keep `'unsafe-inline'` because the single-file build inlines
-  CSS.
+* `script-src` is `'self'` (the built app loads its JavaScript from a hashed
+  file under `/assets/`), with no `'unsafe-inline'`. If an inline script ever
+  appears in the served HTML, its hash is added and a test fails while the
+  served HTML and the allowed hashes disagree.
+  `style-src` keeps `'unsafe-inline'` because the build inlines CSS.
 * `connect-src` and `frame-src` cover the origins in the provider's discovery
   metadata (so providers with origins other than the issuer, such as Google,
   work); `frame-ancestors` is `'self'` so silent renew is not blocked.
@@ -239,10 +268,11 @@ on them. No provider has been exercised end-to-end through CMA yet.
 
 | Provider | Public client (no secret) | API-audience access token | Logout (`end_session_endpoint`) | Endpoint origins | Status |
 |---|---|---|---|---|---|
-| **Authelia 4.39.28** (homelab) | Yes: `public: true` (blank secret), `token_endpoint_auth_method: none`, `require_pkce: true` / S256 | Not relied on | Assumed advertised | Assumed single issuer origin | Public-client support verified from Authelia's configuration reference; end-to-end sign-in gated on Story 4 (#3409) |
+| **Authelia 4.39.28** (homelab) | Yes: `public: true` (blank secret), `token_endpoint_auth_method: none`, `require_pkce: true` / S256 | Not relied on (assumed) | **No**: RP-initiated logout is not implemented in 4.39.28 and discovery omits the field (verified) | Assumed single issuer origin | Public-client support verified from Authelia's configuration reference; logout verified absent; end-to-end sign-in gated on Story 4 (#3409) |
 | **Auth0** | Assumed yes (Single Page Application type) | Assumed yes (API identifier audience) | Assumed yes | Assumed tenant and Auth0 origins | Assumed |
 | **Microsoft Entra ID** | Assumed yes (Single-page application platform) | Assumed yes (`access_as_user`, API app audience) | Assumed yes | Assumed `login.microsoftonline.com` and related origins | Assumed |
-| **Google** | **No** for a Web application client: `client_secret` required even with PKCE; secret-less flows are native/GIS | Effectively no: access tokens are for Google's APIs | Assumed yes (`accounts.google.com/logout`) | Assumed `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com` | Assumed; the reason for the `client_secret` exception |
+| **Google** | **No** for a Web application client: `client_secret` required even with PKCE; secret-less flows are native/GIS (assumed) | Effectively no: access tokens are for Google's APIs (assumed) | **No**: the discovery document has no `end_session_endpoint` (verified 2027-01-02) | Assumed `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com` | Logout verified absent; the reason for the `client_secret` exception |
+| **Keycloak** | Assumed yes (public client) | Assumed yes (audience mapper) | Assumed yes | Assumed issuer origin | Assumed |
 
 ### Observed results of secretless sign-in
 
@@ -251,6 +281,31 @@ without `client_secret` is the acceptance criterion of Story 4 (#3409); its PR
 records the result and this table is updated from it. Until then, the Authelia
 row rests on the provider's configuration reference, not on a completed
 sign-in.
+
+### Positive Consequences
+
+* One policy covers every provider and the no-provider mode, so a deployment
+  remains configuration, not a code branch.
+* Invalid tokens are rejected before any resolver runs, and the API stays up
+  through an IdP outage with cached keys.
+* Ownership and visibility are explicit, tested rules instead of incidental
+  behaviour.
+* The app stays a static bundle plus a stateless API; no session store is
+  introduced.
+* The CSP can be turned on report-only first and enforced per deployment.
+
+### Negative Consequences
+
+* Tokens stay in `sessionStorage`: an XSS still steals a usable credential, so
+  the CSP and short token lifetimes carry that risk.
+* Sign-out is local where the provider has no `end_session_endpoint`
+  (Authelia 4.39.28 and Google do not), leaving the provider session active.
+* `client_secret` remains in `/config.js` for Google deployments, where it is
+  public by design.
+* The `id_token` proves identity, not permission; scopes and an API audience
+  need a BFF or provider-specific handling.
+* A BFF decision later will change the deployment shape and supersede this
+  record.
 
 ## Residual risks
 
@@ -287,7 +342,8 @@ of these becomes true:
 
 * [ADR-0028](0028-use-react-oidc-context-for-client-side-auth.md) —
   Use react-oidc-context for client-side authentication (its `client_secret`
-  consequence is narrowed here to the documented Google exception)
+  consequence is narrowed here: kept only where a provider requires it, with
+  Google as the documented example)
 * [ADR-0024](0024-do-not-use-ui-framework.md) — Do not use a UI framework
 * [ADR-0018](0018-use-vite-as-bundler-for-app.md) — Use Vite as bundler for app
 * Epic #3371; #662 Authentication
