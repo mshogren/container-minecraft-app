@@ -17,7 +17,7 @@ import type {
   VersionsQueryVariables,
 } from './gql/graphql';
 import { ServerNameInput } from './ServerNameInput';
-import { Listbox } from './utils';
+import { Listbox } from './Listboxes';
 
 function ServerAddVanilla() {
   const response = useQuery({ query: VersionsDocument });
